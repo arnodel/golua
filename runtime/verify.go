@@ -14,10 +14,11 @@ const maxRegCount = 256
 // code or its constants: the register counts make sense, every register
 // operand of every opcode is within them, every constant an opcode names is
 // in the constant table, every jump lands inside the code on an opcode (not
-// on one of the operand words that list a call's arguments), and execution
-// cannot run past the end of the code, whichever way it goes.  Without
-// quotas, the run loop relies on this to access registers, opcodes and
-// constants without checking their index (luacont_access_noquotas.go).
+// on one of the operand words that list a call's arguments), execution cannot
+// run past the end of the code, whichever way it goes, and every opcode has a
+// line.  Without quotas, the run loop relies on this to access registers,
+// opcodes and constants without checking their index
+// (luacont_access_noquotas.go).
 //
 // Code produced by the compiler should always pass; code loaded from a binary
 // chunk cannot be trusted to.
@@ -29,6 +30,9 @@ func (c *Code) verify() error {
 		return fmt.Errorf("invalid upvalue count %d", c.UpvalueCount)
 	case len(c.UpNames) != int(c.UpvalueCount):
 		return fmt.Errorf("%d upvalue names for %d upvalues", len(c.UpNames), c.UpvalueCount)
+	case len(c.lines) != len(c.code):
+		// The line hook reads the line of each opcode it runs.
+		return fmt.Errorf("%d lines for %d opcodes", len(c.lines), len(c.code))
 	}
 	// The frame fills the entry loads before running anything; r0 holds the
 	// continuation.
