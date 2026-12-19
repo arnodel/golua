@@ -283,3 +283,96 @@ do
     print(pcall(string.find, "abc", "[", 5))
     --> =true	nil
 end
+
+do
+    -- A '^' at the start of a gsub pattern anchors it: the pattern is tried
+    -- once, at the start of the subject.
+    local s = "worktrees/ldv-113"
+
+    print(s:gsub("^/+", ""))
+    --> =worktrees/ldv-113	0
+
+    print(string.gsub(s, "^/", ""))
+    --> =worktrees/ldv-113	0
+
+    print(string.gsub(s, "^/+", "", 1))
+    --> =worktrees/ldv-113	0
+
+    print(("//a/b"):gsub("^/+", "-"))
+    --> =-a/b	1
+
+    print(("a//b//c"):gsub("^/+", ""))
+    --> =a//b//c	0
+
+    print((s:gsub("^/+", "")):gsub("/+$", ""))
+    --> =worktrees/ldv-113	0
+
+    print(s:gsub("^x*", "-"))
+    --> =-worktrees/ldv-113	1
+
+    print(s:gsub("^", ">"))
+    --> =>worktrees/ldv-113	1
+
+    print(("aaa"):gsub("^a", "b"))
+    --> =baa	1
+
+    print(("aaa"):gsub("^a", "b", 5))
+    --> =baa	1
+
+    print(("aaa"):gsub("^a*$", "X"))
+    --> =X	1
+
+    print(("aaa"):gsub("^(a)", "%1%1"))
+    --> =aaaa	1
+
+    print(("aaa"):gsub("^a", {a = "t"}))
+    --> =taa	1
+
+    print(("aaa"):gsub("^a", function(c) return c:upper() end))
+    --> =Aaa	1
+
+    -- The end anchor is unaffected.
+    print(("a/b//"):gsub("/+$", ""))
+    --> =a/b	1
+
+    print(s:gsub("x*$", "-"))
+    --> =worktrees/ldv-113-	1
+
+    -- Not anchored: every match is replaced.
+    print(("aaa"):gsub("a", "b"))
+    --> =bbb	3
+
+    -- A '^' that is not at the start of the pattern is a plain character.
+    print(("a^b"):gsub("a^", "X"))
+    --> =Xb	1
+end
+
+do
+    -- In gmatch, a '^' at the start of the pattern is not an anchor: it
+    -- matches itself.
+    local function all(s, p)
+        local t = {}
+        for m in s:gmatch(p) do
+            t[#t + 1] = m
+        end
+        return #t .. ":" .. table.concat(t, ",")
+    end
+
+    print(all("worktrees/ldv-113", "^/+"))
+    --> =0:
+
+    print(all("//a", "^/+"))
+    --> =0:
+
+    print(all("^a^a", "^a"))
+    --> =2:^a,^a
+
+    print(all("a^b", "^b"))
+    --> =1:^b
+
+    print(all("xx", "^x*"))
+    --> =0:
+
+    print(all("^xx^", "^x*"))
+    --> =2:^xx,^
+end

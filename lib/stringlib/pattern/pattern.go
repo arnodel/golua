@@ -17,6 +17,12 @@ func New(ptn string) (*Pattern, error) {
 	return pb.getPattern()
 }
 
+// Anchored is true if the pattern started with '^', so that it can only match
+// at the position where the search starts.
+func (p *Pattern) Anchored() bool {
+	return p.startAnchor
+}
+
 // MatchFromStart returns a slice of Capture instances that match the given
 // string, starting from the `init` index.
 func (p *Pattern) MatchFromStart(s string, init int, budget uint64) (captures []Capture, used uint64) {
