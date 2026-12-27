@@ -180,13 +180,12 @@ func rep(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 	if n < 0 {
 		return nil, errors.New("#2 out of range")
 	}
-	var sep []byte
+	var sep string
 	if c.NArgs() >= 3 {
-		lsep, err := c.StringArg(2)
+		sep, err = c.StringArg(2)
 		if err != nil {
 			return nil, err
 		}
-		sep = []byte(lsep)
 	}
 	if n == 0 {
 		return c.PushingNext1(t.Runtime, rt.StringValue("")), nil
@@ -194,55 +193,49 @@ func rep(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 	if n == 1 {
 		return c.PushingNext1(t.Runtime, rt.StringValue(ls)), nil
 	}
-	if sep == nil {
-		if len(ls)*n/n != len(ls) {
-			// Overflow
-			return nil, errors.New("rep causes overflow")
-		}
-		t.RequireBytes(n * len(ls))
-		var res string
-		if err := tryAlloc(func() { res = strings.Repeat(string(ls), n) }); err != nil {
-			return nil, err
-		}
-		return c.PushingNext1(t.Runtime, rt.StringValue(res)), nil
-	}
-	s := []byte(ls)
-	builder := strings.Builder{}
-	sz1 := n * len(s)
+	sz1 := n * len(ls)
 	sz2 := (n - 1) * len(sep)
 	sz := sz1 + sz2
-	if sz1/n != len(s) || sz2/(n-1) != len(sep) || sz < 0 {
+	if sz1/n != len(ls) || sz2/(n-1) != len(sep) || sz < 0 {
 		return nil, errors.New("rep causes overflow")
 	}
 	if sz == 0 {
 		return c.PushingNext1(t.Runtime, rt.StringValue("")), nil
 	}
-	t.RequireBytes(n*len(s) + (n-1)*len(sep))
-	if err := tryAlloc(func() { builder.Grow(sz) }); err != nil {
+	t.RequireBytes(sz)
+	var builder strings.Builder
+	if err := tryGrow(&builder, sz); err != nil {
 		return nil, err
 	}
-	builder.Write(s)
-	for {
-		n--
-		if n == 0 {
-			break
-		}
-		builder.Write(sep)
-		builder.Write(s)
+	// Write the string and its separator once, then copy what is already
+	// written to the end of itself until the result is complete.  The last copy
+	// is cut short, which leaves out the final separator.
+	builder.WriteString(ls)
+	builder.WriteString(sep)
+	unit := builder.Len()
+	maxChunk := max(unit, repChunkSize/unit*unit)
+	for builder.Len() < sz {
+		chunk := min(sz-builder.Len(), builder.Len(), maxChunk)
+		builder.WriteString(builder.String()[:chunk])
 	}
 	return c.PushingNext1(t.Runtime, rt.StringValue(builder.String())), nil
 }
 
-// tryAlloc calls alloc, which allocates a string, and returns an error if Go
-// panics because the string is larger than any allocation can be. Running out of
-// memory isn't a panic, so a smaller size can still end the program.
-func tryAlloc(alloc func()) (err error) {
+// repChunkSize is the most that rep copies at a time (unless the repeated
+// string is itself longer).  Copying from a larger chunk is slower, as it
+// doesn't stay in the CPU's fastest cache.
+const repChunkSize = 8 * 1024
+
+// tryGrow makes room for n more bytes in b, and returns an error if Go panics
+// because that is larger than any allocation can be. Running out of memory
+// isn't a panic, so a smaller size can still end the program.
+func tryGrow(b *strings.Builder, n int) (err error) {
 	defer func() {
 		if recover() != nil {
 			err = errors.New("resulting string too large")
 		}
 	}()
-	alloc()
+	b.Grow(n)
 	return nil
 }
 

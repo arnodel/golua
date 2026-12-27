@@ -146,6 +146,32 @@ do
 end
 
 do
+    -- rep copies what it has already built, up to 8KB at a time.  Check it
+    -- against table.concat for sizes on both sides of that.
+    local function check(s, sep, n)
+        local t = {}
+        for i = 1, n do
+            t[i] = s
+        end
+        local r = sep and s:rep(n, sep) or s:rep(n)
+        if r ~= table.concat(t, sep or "") then
+            print("wrong", #s, sep, n)
+        end
+    end
+    for _, s in ipairs{"", "x", "abc", ("0123456789"):rep(819), ("0123456789"):rep(820)} do
+        for _, sep in ipairs{false, "", ",", "<->"} do
+            for _, n in ipairs{2, 3, 4, 5, 8, 9, 100, 2731, 8191, 8192, 8193} do
+                if #s < 100 or n <= 9 then
+                    check(s, sep, n)
+                end
+            end
+        end
+    end
+    print("done")
+    --> =done
+end
+
+do
     local s = "EGASSEM TERCES"
     print(s:reverse())
     --> =SECRET MESSAGE
