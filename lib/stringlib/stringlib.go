@@ -200,7 +200,11 @@ func rep(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 			return nil, errors.New("rep causes overflow")
 		}
 		t.RequireBytes(n * len(ls))
-		return c.PushingNext1(t.Runtime, rt.StringValue(strings.Repeat(string(ls), n))), nil
+		var res string
+		if err := tryAlloc(func() { res = strings.Repeat(string(ls), n) }); err != nil {
+			return nil, err
+		}
+		return c.PushingNext1(t.Runtime, rt.StringValue(res)), nil
 	}
 	s := []byte(ls)
 	builder := strings.Builder{}
@@ -214,7 +218,9 @@ func rep(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 		return c.PushingNext1(t.Runtime, rt.StringValue("")), nil
 	}
 	t.RequireBytes(n*len(s) + (n-1)*len(sep))
-	builder.Grow(sz)
+	if err := tryAlloc(func() { builder.Grow(sz) }); err != nil {
+		return nil, err
+	}
 	builder.Write(s)
 	for {
 		n--
@@ -225,6 +231,19 @@ func rep(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 		builder.Write(s)
 	}
 	return c.PushingNext1(t.Runtime, rt.StringValue(builder.String())), nil
+}
+
+// tryAlloc calls alloc, which allocates a string, and returns an error if Go
+// panics because the string is larger than any allocation can be. Running out of
+// memory isn't a panic, so a smaller size can still end the program.
+func tryAlloc(alloc func()) (err error) {
+	defer func() {
+		if recover() != nil {
+			err = errors.New("resulting string too large")
+		}
+	}()
+	alloc()
+	return nil
 }
 
 func reverse(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {

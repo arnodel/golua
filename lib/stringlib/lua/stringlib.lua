@@ -133,6 +133,16 @@ do
 
     errrep("xx", 1 << 62, ";")
     --> ~overflow
+
+    -- These sizes don't overflow, but no string can be that large.
+    errrep("x", 1 << 62)
+    --> ~resulting string too large
+
+    errrep("x", 1 << 62, "")
+    --> ~resulting string too large
+
+    errrep("", 1 << 62, "x")
+    --> ~resulting string too large
 end
 
 do
