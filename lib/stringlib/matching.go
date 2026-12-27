@@ -185,6 +185,10 @@ func gmatch(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 			si++
 			allowEmpty = true
 		}
+		if len(captures) == 0 {
+			// An exhausted iterator returns no values, not one nil.
+			return next, nil
+		}
 		pushCaptures(t.Runtime, captures, s, next)
 		return next, nil
 	}

@@ -261,7 +261,7 @@ do
     --> =nil
 
     print(string.gmatch("abc", "b", math.maxinteger)())
-    --> =nil
+    --> =
 end
 
 do
