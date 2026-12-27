@@ -194,3 +194,12 @@ do
     print(runtime.callcontext({kill={cpu=100000}}, string.find, s, "^(a*)%1b"))
     --> =killed
 end
+
+-- gsub is charged for each match, even if the pattern and the replacement are
+-- both empty
+do
+    local s = ("a"):rep(100000)
+    local ctx = runtime.callcontext({kill={cpu=10000}}, string.gsub, s, "", "")
+    print(ctx)
+    --> =killed
+end

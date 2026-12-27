@@ -319,6 +319,10 @@ func gsub(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 	// is achieved by keeping the variable sj the same until bytes are written
 	// in the string builder.
 	for ; matchCount != n; matchCount++ {
+		// Each match costs at least this.  Matching an empty pattern takes no
+		// step, and replacing it with nothing costs nothing, so without this
+		// going through the whole string would be free.
+		t.RequireCPU(1)
 		captures := pat.Match(string(s), si, t)
 		if len(captures) == 0 {
 			break
