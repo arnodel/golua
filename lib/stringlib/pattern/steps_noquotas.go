@@ -3,7 +3,6 @@
 
 package pattern
 
-// countSteps says whether a match counts its steps and charges them.  Without
-// quotas nothing would use the count, so the code that keeps it is compiled
-// out.
+// countSteps is false because nothing uses the count without quotas, so the
+// compiler drops the code that keeps it.
 const countSteps = false
