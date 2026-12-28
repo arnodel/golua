@@ -35,6 +35,80 @@ interpreter alone).  Shopify/go-lua has no command-line interpreter
 and implements Lua 5.2, which the benchmarks outgrow; apogee's own harness
 drives it as a library and publishes 4.8× C Lua for it.
 
+## 2026-12-28, golua over its revisions, AMD Ryzen 7 5700G
+
+The first checkpoint on amd64: a new series, on a machine kept for
+benchmarks.  Its ratios are not to be read against those of the M1 tables,
+only its steps are.  Fedora 45, Go 1.27.4, C Lua 5.5.1 built from source
+(gcc 16, `-O2`), processor boost and SMT off, runs held to 6 of the 8 cores
+with `taskset`.  Taken with [`benchmarks/gauge.sh`](../benchmarks/gauge.sh), 3
+rounds: the four revisions of 14 November, and lua5.5 of today (0973a92).
+The same binary timed against itself on 7 of the benchmarks differs by 0.1%
+on the geomean and by 0.6% at most on one.
+
+| benchmark | f3b177e | b2af912 | 8775256 | 00791a0 | 0973a92 |
+|---|---|---|---|---|---|
+| bounce | 3.41× | 2.98× | 2.96× | 2.85× | 2.52× |
+| cd | 2.83× | 2.67× | 2.70× | 2.56× | 2.37× |
+| deltablue | 3.31× | 3.11× | 3.22× | 2.96× | 2.71× |
+| havlak | 2.28× | 2.18× | 2.21× | 2.10× | 1.87× |
+| json | 3.55× | 3.44× | 3.51× | 3.31× | 2.82× |
+| list | 2.85× | 2.69× | 2.68× | 2.53× | 2.42× |
+| mandelbrot | 2.62× | 2.36× | 2.31× | 2.13× | 2.14× |
+| nbody | 3.08× | 2.99× | 2.90× | 2.70× | 2.34× |
+| permute | 3.57× | 3.43× | 3.31× | 3.19× | 3.13× |
+| queens | 3.34× | 3.14× | 3.16× | 2.94× | 2.87× |
+| richards | 3.80× | 3.54× | 3.69× | 3.43× | 3.09× |
+| sieve | 3.37× | 2.81× | 2.70× | 2.78× | 2.33× |
+| storage | 3.17× | 2.91× | 3.01× | 2.88× | 2.04× |
+| towers | 3.71× | 3.66× | 3.75× | 3.42× | 3.17× |
+| binary-trees | 4.70× | 4.60× | 4.63× | 4.47× | 2.50× |
+| fannkuch-redux | 2.60× | 2.26× | 2.21× | 2.10× | 1.87× |
+| spectral-norm | 3.45× | 3.20× | 3.18× | 3.04× | 3.06× |
+| fasta | 3.17× | 2.93× | 2.97× | 2.73× | 2.68× |
+| k-nucleotide | 2.58× | 2.45× | 2.48× | 2.31× | 2.30× |
+| regex-dna | 1.83× | 1.91× | 1.85× | 1.64× | 1.65× |
+| coroutine-ring | 16.14× | 16.13× | 16.14× | 15.39× | 1.84× |
+| md5 | 3.50× | 3.40× | 3.39× | 3.11× | 3.09× |
+| life | 2.52× | 2.35× | 2.33× | 2.26× | 2.17× |
+| arrays | 4.58× | 4.26× | 4.24× | 4.13× | 2.50× |
+| records | 3.81× | 3.65× | 3.52× | 3.43× | 2.79× |
+| **geomean of 25** | **3.38×** | **3.18×** | **3.18×** | **3.00×** | **2.45×** |
+
+Notes:
+
+- Two of the three steps of 14 November are worth the same here as on the M1,
+  over the 23 benchmarks both tables have: the loop and condition opcodes
+  (f3b177e to b2af912) −5.9% against −5.6%, the profile-guided build (8775256
+  to 00791a0) −5.7% against −6.1%.  The run loop without bounds checks
+  (b2af912 to 8775256, #253) is worth nothing here, against −3.3%.
+- The profile shipped in `default.pgo` was recorded on the M1 and serves amd64
+  as well: on 0973a92, building with it takes 6.4% off the time, and no
+  benchmark gets slower.
+- golua is further behind C Lua than on the M1 (2.45× here, 1.71× there on
+  19 November), on every kind of program.  From the M1 to this machine C Lua
+  takes 1.07 times as long and golua 1.44 times.  Neither the collector nor
+  the number of threads explains it: on storage, binary-trees, havlak and
+  richards more than 4 threads change next to nothing, and turning the
+  collector off gains 6% on binary-trees.
+- The hardware counters do explain it (geomeans of 25, user and system on the
+  M1, user only here):
+
+  | | M1 Max | Ryzen 7 5700G |
+  |---|---|---|
+  | instructions, golua / C Lua | 2.43 | 2.71 |
+  | instructions per cycle, golua | 5.57 | 3.80 |
+  | instructions per cycle, C Lua | 3.95 | 3.08 |
+  | cycles, golua / C Lua | 1.72 | 2.20 |
+
+  golua executes well over twice the instructions of C Lua, and the M1 hides
+  more of that by executing more of them at once.  The Go compiler also needs
+  9% more instructions for golua on amd64 than on arm64, where gcc needs 2%
+  fewer for C Lua than clang does on arm64.  Branch and instruction cache
+  misses are rare in both.  So a change that removes instructions should be
+  worth at least as much here as on the M1, and one that only spares
+  predictable tests, as #253, less.
+
 ## 2026-11-19 (evening), golua dee2d0d and apogee 1.2.1, Apple M1 Max
 
 Reference: C Lua 5.5.1 (Homebrew).  golua is lua5.5 at dee2d0d, the last
