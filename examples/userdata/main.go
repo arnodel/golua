@@ -20,6 +20,7 @@ print("found:", match)
 
 func main() {
 	r := rt.New(os.Stdout) // Create runtime
+	defer r.Close(nil)
 	lib.LoadLibs(
 		r,
 		base.LibLoader,       // Load base lib (needed for print)

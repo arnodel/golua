@@ -49,6 +49,7 @@ func addints(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 func main() {
 	// First we obtain a new Lua runtime which outputs to stdout
 	r := rt.New(os.Stdout)
+	defer r.Close(nil)
 
 	// Load the basic library into the runtime (we need print)
 	base.Load(r)

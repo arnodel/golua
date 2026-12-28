@@ -196,6 +196,7 @@ It's very easy to embed the golua compiler / runtime in a Go program. The exampl
 ```golang
 	// First we obtain a new Lua runtime which outputs to stdout
 	r := rt.New(os.Stdout)
+	defer r.Close(nil)
 
 	// This is the chunk we want to run.  It returns an adding function.
 	source := []byte(`return function(x, y) return x + y end`)
@@ -292,6 +293,7 @@ environment and demonstrates calling it from Lua.
 ```golang
 	// First we obtain a new Lua runtime which outputs to stdout
 	r := rt.New(os.Stdout)
+	defer r.Close(nil)
 
 	// Load the basic library into the runtime (we need print)
 	base.Load(r)

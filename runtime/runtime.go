@@ -87,7 +87,8 @@ func WithReservedGlobal() RuntimeOption {
 	}
 }
 
-// New returns a new pointer to a Runtime with the given stdout.
+// New returns a new pointer to a Runtime with the given stdout.  Call Close when
+// done with it.
 func New(stdout io.Writer, opts ...RuntimeOption) *Runtime {
 	rtOpts := defaultRuntimeOptions
 	for _, opt := range opts {
@@ -117,7 +118,6 @@ func New(stdout io.Writer, opts ...RuntimeOption) *Runtime {
 		r.PushContext(*rtOpts.runtimeContextDef)
 	}
 
-	runtime.SetFinalizer(r, func(r *Runtime) { r.Close(nil) })
 	return r
 }
 
@@ -250,8 +250,22 @@ func (t *Thread) CollectGarbage() {
 	}
 }
 
+// Close ends the use of r: it calls the __gc metamethods that have not run yet,
+// releases the resources that Lua values still hold, such as open files, and
+// ends any runtime context still in place.
+//
+// It is meant to be deferred right after New:
+//
+//	r := New(stdout)
+//	defer r.Close(nil)
+//
+// Deferred like this, it also recovers from the panic that ends a context when
+// it runs out of a resource.  Pass a pointer to an error to receive it: it is
+// stored there unless there is an error already.  Other panics carry on.
+//
+// The garbage collector frees the memory of a runtime that is dropped without
+// being closed, but its remaining __gc metamethods are never called.
 func (r *Runtime) Close(err *error) {
-	runtime.SetFinalizer(r, nil)
 	if r := recover(); r != nil {
 		ctErr, ok := r.(ContextTerminationError)
 		if !ok {
