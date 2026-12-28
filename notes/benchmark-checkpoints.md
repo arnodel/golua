@@ -118,6 +118,39 @@ Notes:
 - Building with `GOAMD64=v3` is no gain: 2.7% slower on the geomean, and no
   fewer instructions on the two benchmarks counted (fannkuch-redux, arrays).
 
+### How much of the gap is golua's
+
+To tell a slower machine from code compiled worse for amd64, other programs
+were timed on both machines the same day: seven small programs written the
+same way in C and in Go (recursive calls, fannkuch, nbody, quicksort, a hash
+table, a binary tree, a toy bytecode interpreter), 35 benchmarks from nine
+packages of Go's standard library, C Lua built from source on both sides, and
+apogee 1.2.1 without its JIT.  Time on the Ryzen over time on the M1:
+
+| | time | cycles | instructions per cycle, M1 | Ryzen |
+|---|---|---|---|---|
+| small programs, C | 1.08 | 1.25 | 1.69 | 1.57 |
+| C Lua | 1.05 | 1.18 | 4.07 | 3.06 |
+| small programs, Go | 1.28 | 1.48 | 2.39 | 1.75 |
+| Go's standard library | 1.21 | | | |
+| apogee's interpreter | 1.40 | 1.50 | 5.31 | 4.06 |
+| golua | 1.44 | 1.60 | 5.57 | 3.80 |
+
+- C Lua is not a special case: it goes from one machine to the other as other
+  C does.
+- Go loses 10 to 20% more than C on the way.  That is the compiler's, and out
+  of golua's reach.
+- golua loses 3% more than apogee, another Lua interpreter in Go of a
+  different design, and 13 to 19% more than ordinary Go.  Were golua to lose
+  only as much as ordinary Go, it would be at 2.1 to 2.2× C Lua here instead of
+  2.45×.  That is the most to hope for from work specific to amd64; work that
+  removes instructions counts on both machines.
+- These are averages of programs that differ a lot: the small C programs range
+  from 0.73 to 1.35, the Go ones from 1.04 to 1.65, the packages of the
+  standard library from 1.02 to 1.53.  C is compiled by clang on the M1 and by
+  gcc on the Ryzen.  With its boost on, which it is not for benchmarks, the
+  Ryzen would run at up to 4.6 GHz instead of 3.8.
+
 ## 2026-11-19 (evening), golua dee2d0d and apogee 1.2.1, Apple M1 Max
 
 Reference: C Lua 5.5.1 (Homebrew).  golua is lua5.5 at dee2d0d, the last
