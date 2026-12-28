@@ -123,7 +123,7 @@ Notes:
 To tell a slower machine from code compiled worse for amd64, other programs
 were timed on both machines the same day: seven small programs written the
 same way in C and in Go (recursive calls, fannkuch, nbody, quicksort, a hash
-table, a binary tree, a toy bytecode interpreter), 35 benchmarks from nine
+table, a binary tree, a toy bytecode interpreter), 33 benchmarks from nine
 packages of Go's standard library, C Lua built from source on both sides, and
 apogee 1.2.1 without its JIT.  Time on the Ryzen over time on the M1:
 
