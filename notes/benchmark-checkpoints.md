@@ -108,6 +108,15 @@ Notes:
   misses are rare in both.  So a change that removes instructions should be
   worth at least as much here as on the M1, and one that only spares
   predictable tests, as #253, less.
+- Where the linker puts the run loop can move a benchmark by 10% on this
+  machine.  spectral-norm with 16-byte values (#284) runs 8% fewer
+  instructions and took 8% more cycles; with the run loop 96 bytes further on,
+  the same code takes about as many cycles as the tip.  The counter
+  `stalled-cycles-frontend` shows such a case: it was 7% of the cycles
+  against 0.2%.  Single benchmarks above, and the 0% of #253, are each one
+  build and one placement.
+- Building with `GOAMD64=v3` is no gain: 2.7% slower on the geomean, and no
+  fewer instructions on the two benchmarks counted (fannkuch-redux, arrays).
 
 ## 2026-11-19 (evening), golua dee2d0d and apogee 1.2.1, Apple M1 Max
 
