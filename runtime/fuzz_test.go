@@ -34,6 +34,7 @@ func FuzzCompile(f *testing.F) {
 	}
 	f.Fuzz(func(t *testing.T, src []byte) {
 		r := rt.New(nil)
+		defer r.Close(nil)
 		unit, _, err := r.CompileLuaChunk("fuzz", src)
 		if err != nil {
 			return
