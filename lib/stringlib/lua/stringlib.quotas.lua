@@ -141,3 +141,29 @@ do
     --> =killed
     --> =done
 end
+
+-- Numbers given as strings are charged for, wherever they are converted.
+do
+    local digits = ("0"):rep(4000) .. "1"
+
+    local function test(f, ...)
+        local tight = runtime.callcontext({kill={cpu=500}}, f, ...)
+        local loose = runtime.callcontext({kill={cpu=5000}}, f, ...)
+        print(tight, loose)
+    end
+
+    test(string.sub, "abc", digits)
+    --> =killed	done
+    test(string.char, digits)
+    --> =killed	done
+    test(string.format, "%d", digits)
+    --> =killed	done
+    test(string.format, "%c", digits)
+    --> =killed	done
+    test(string.format, "%g", digits)
+    --> =killed	done
+    test(string.pack, "i4", digits)
+    --> =killed	done
+    test(string.pack, "d", digits)
+    --> =killed	done
+end

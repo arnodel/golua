@@ -74,7 +74,7 @@ func abs(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 		return nil, err
 	}
 	next := c.Next()
-	n, f, tp := rt.ToNumber(c.Arg(0))
+	n, f, tp := t.ToNumber(c.Arg(0))
 	switch tp {
 	case rt.IsInt:
 		if n < 0 {
@@ -137,7 +137,7 @@ func ceil(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 		return nil, err
 	}
 	next := c.Next()
-	n, f, tp := rt.ToNumber(c.Arg(0))
+	n, f, tp := t.ToNumber(c.Arg(0))
 	switch tp {
 	case rt.IsInt:
 		t.Push1(next, rt.IntValue(n))
@@ -196,7 +196,7 @@ func floor(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 		return nil, err
 	}
 	next := c.Next()
-	n, f, tp := rt.ToNumber(c.Arg(0))
+	n, f, tp := t.ToNumber(c.Arg(0))
 	switch tp {
 	case rt.IsInt:
 		t.Push1(next, rt.IntValue(n))
@@ -218,8 +218,8 @@ func fmod(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 	if err := c.CheckNArgs(2); err != nil {
 		return nil, err
 	}
-	x, _ := rt.ToNumberValue(c.Arg(0))
-	y, _ := rt.ToNumberValue(c.Arg(1))
+	x, _ := t.ToNumberValue(c.Arg(0))
+	y, _ := t.ToNumberValue(c.Arg(1))
 	res, ok, err := rt.Mod(x, y)
 	if !ok {
 		err = errors.New("expected numeric arguments")
