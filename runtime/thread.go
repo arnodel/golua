@@ -61,6 +61,10 @@ type Thread struct {
 	// functions).
 	goFunctionCallDepth int
 
+	// The context the goroutine's stack was charged to, where it is
+	// released when the thread ends.
+	stackContextID uint64
+
 	// Depth of nested RunContinuation loops in the thread.  This should not
 	// exceed maxRunContinuationDepth.
 	runContinuationDepth int
@@ -251,6 +255,7 @@ type threadClose struct{}
 func (t *Thread) startGoroutine(c Cont, isCall bool) {
 	t.ensureResumeCh()
 	t.RequireBytes(2 << 10) // A goroutine starts off with 2k stack
+	t.stackContextID = t.contextID()
 	go func() {
 		var (
 			args []Value
@@ -407,7 +412,7 @@ func (t *Thread) end(args []Value, err error, exception interface{}) {
 	t.closeErr = err
 	// Before the caller gets the values: from then on it is the caller that
 	// runs, and this goroutine must touch nothing they share.
-	t.ReleaseBytes(2 << 10) // The goroutine will terminate after this
+	t.releaseMemIn(t.stackContextID, 2<<10) // The goroutine will terminate after this
 	caller.sendResumeValues(args, err, exception)
 }
 
