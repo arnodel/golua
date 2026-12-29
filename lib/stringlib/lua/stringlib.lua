@@ -310,6 +310,16 @@ do
     errf("%z")
     --> ~invalid format string
 
+    -- The format string ends in the middle of a conversion
+    errf("%")
+    --> ~invalid format string
+
+    errf("%", 1)
+    --> ~invalid format string
+
+    errf("%d %-5.2", 1)
+    --> ~invalid format string
+
     -- Not enough values is not OK
     print(pcall(pf, "%s %d", 1))
     --> ~^false\t.*$
