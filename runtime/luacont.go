@@ -633,56 +633,24 @@ RunLoop:
 				continue RunLoop
 			case code.OpPrepFor:
 				startReg, stopReg, stepReg := opcode.GetA(), opcode.GetB(), opcode.GetC()
-				start, tstart := ToNumberValue(getReg(regs, startReg))
-				stop, tstop := ToNumberValue(getReg(regs, stopReg))
-				step, tstep := ToNumberValue(getReg(regs, stepReg))
-				if tstart == NaN || tstop == NaN || tstep == NaN {
-					c.pc = pc
-					var (
-						role string
-						val  Value
-					)
-					switch {
-					case tstart == NaN:
-						role, val = "initial value", start
-					case tstop == NaN:
-						role, val = "limit", stop
-					default:
-						role, val = "step", step
-					}
-					return nil, fmt.Errorf("'for' %s: expected number, got %s", role, val.CustomTypeName())
-				}
-				// The loop is done with integers if start and step are
-				// both integers, whatever the limit.
-				intLoop := tstart == IsInt && tstep == IsInt
-				// Make sure start and step have the same numeric type
-				if tstart != tstep {
-					// One is a float, one is an int, turn them both to floats
-					if tstart == IsInt {
-						start = FloatValue(float64(start.AsInt()))
-					} else {
-						step = FloatValue(float64(step.AsInt()))
-					}
-				}
-				// A 0 step is an error
-				if isZero(step) {
-					c.pc = pc
-					return nil, errors.New("'for' step is zero")
-				}
-				// The loop may have no iteration at all.
-				var done bool
-				if intLoop {
-					// Make the limit an integer too, so that advancing the
-					// loop only deals with integers.
-					var ok bool
-					stop, ok = forLimit(stop, tstop, step.AsInt())
-					done = !ok || forPassedInt(start.AsInt(), stop.AsInt(), step.AsInt())
+				start := getReg(regs, startReg)
+				stop := getReg(regs, stopReg)
+				step := getReg(regs, stepReg)
+				var done bool // The loop may have no iteration at all.
+				if ifaceType(start.iface) == int64IfaceType && ifaceType(stop.iface) == int64IfaceType && ifaceType(step.iface) == int64IfaceType && step.AsInt() != 0 {
+					// The registers are ready for OpAdvFor as they are.
+					done = forPassedInt(start.AsInt(), stop.AsInt(), step.AsInt())
 				} else {
-					done = forPassed(start, stop, step)
+					var err error
+					start, stop, step, done, err = prepareFor(t.Runtime, start, stop, step)
+					if err != nil {
+						c.pc = pc
+						return nil, err
+					}
+					setReg(regs, startReg, start)
+					setReg(regs, stopReg, stop)
+					setReg(regs, stepReg, step)
 				}
-				setReg(regs, startReg, start)
-				setReg(regs, stopReg, stop)
-				setReg(regs, stepReg, step)
 				pc = jumpAfter(opcodes, pc, done)
 				continue RunLoop
 
@@ -729,6 +697,56 @@ func jumpAfter(opcodes []code.Opcode, pc int32, taken bool) int32 {
 		return pc + int32(opcodeAt(opcodes, pc).GetOffset())
 	}
 	return pc + 1
+}
+
+// prepareFor returns the initial value, limit and step of a numeric for loop in
+// the form that OpAdvFor needs, and whether the loop has no iteration at all.
+// They are returned as all integers or all floats.
+//
+// It accepts strings that can be converted to numbers, and requires the CPU for
+// reading them.
+func prepareFor(r *Runtime, start, stop, step Value) (Value, Value, Value, bool, error) {
+	tstart, tstop, tstep := numberType(start), numberType(stop), numberType(step)
+	// The loop is done with integers if start and step are both integers,
+	// whatever the limit.  A string is not an integer, even if it reads as one.
+	intLoop := tstart == IsInt && tstep == IsInt
+	if tstart == NaN {
+		if start, tstart = r.ToNumberValue(start); tstart == NaN {
+			return start, stop, step, false, forTypeError("initial value", start)
+		}
+	}
+	if tstop == NaN {
+		if stop, tstop = r.ToNumberValue(stop); tstop == NaN {
+			return start, stop, step, false, forTypeError("limit", stop)
+		}
+	}
+	if tstep == NaN {
+		if step, tstep = r.ToNumberValue(step); tstep == NaN {
+			return start, stop, step, false, forTypeError("step", step)
+		}
+	}
+	if isZero(step) {
+		return start, stop, step, false, errors.New("'for' step is zero")
+	}
+	if intLoop {
+		stop, ok := forLimit(stop, tstop, step.AsInt())
+		done := !ok || forPassedInt(start.AsInt(), stop.AsInt(), step.AsInt())
+		return start, stop, step, done, nil
+	}
+	if tstart == IsInt {
+		start = FloatValue(float64(start.AsInt()))
+	}
+	if tstop == IsInt {
+		stop = FloatValue(float64(stop.AsInt()))
+	}
+	if tstep == IsInt {
+		step = FloatValue(float64(step.AsInt()))
+	}
+	return start, stop, step, forPassed(start, stop, step), nil
+}
+
+func forTypeError(role string, val Value) error {
+	return fmt.Errorf("'for' %s: expected number, got %s", role, val.CustomTypeName())
 }
 
 // forPassed returns whether v has passed the limit of a for loop with the
