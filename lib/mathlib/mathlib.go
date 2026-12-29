@@ -335,7 +335,7 @@ func random(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 	case 1:
 		n, err = c.IntArg(0)
 		// Special case, new in Lua 5.4: math.random(0) returns a uniform integer.
-		if n == 0 {
+		if err == nil && n == 0 {
 			return c.PushingNext1(t.Runtime, rt.IntValue(int64(rng.Uint64()))), nil
 		}
 	case 2:
