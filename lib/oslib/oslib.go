@@ -45,8 +45,9 @@ func load(r *rt.Runtime) (rt.Value, func()) {
 }
 
 // dateDirectiveCPU is the CPU that os.date requires for each directive in its
-// format, on top of one unit per 4 bytes of the format.  A directive takes
-// between 150 and 600 ns, about as long as Lua code that uses 50 units.
+// format, on top of one unit per 4 bytes of the format.  Most directives are
+// about as much work as 50 iterations of an empty Lua loop, which require one
+// unit each.
 const dateDirectiveCPU = 50
 
 func date(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
