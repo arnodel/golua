@@ -71,7 +71,7 @@ func load(r *rt.Runtime) (rt.Value, func()) {
 	stderrFile := NewFile(os.Stderr, stderrOpts)
 	// This is not a good pattern - it has to do for now.
 	if r.Stdout == nil {
-		r.Stdout = stdoutFile.writer
+		r.Stdout = stdoutWriter{stdoutFile}
 	}
 	stdin := r.NewUserDataValue(stdinFile, meta)
 	stdout := r.NewUserDataValue(stdoutFile, meta)
@@ -119,6 +119,13 @@ func load(r *rt.Runtime) (rt.Value, func()) {
 
 	return rt.TableValue(pkg), cleanup
 }
+
+// stdoutWriter writes to the current buffer of the standard output, which
+// setvbuf replaces.
+type stdoutWriter struct{ f *File }
+
+func (w stdoutWriter) Write(b []byte) (int, error) { return w.f.writer.Write(b) }
+func (w stdoutWriter) Flush() error                { return w.f.writer.Flush() }
 
 type ioData struct {
 	defaultOutput *rt.UserData
