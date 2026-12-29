@@ -268,22 +268,25 @@ func (p *WeakPool) ExtractAllMarkedFinalize() []luagc.Value {
 	return marked.vals()
 }
 
-// ExtractAllMarkedRelease returns all values marked for releasing.
+// ExtractAllMarkedRelease returns all values marked for releasing.  Those that
+// are marked for finalizing too, and have not been, stay marked for that.
 func (p *WeakPool) ExtractAllMarkedRelease() []luagc.Value {
 	p.mx.Lock()
 	marked := p.pendingRelease
-	for _, entry := range p.entries {
+	for key, entry := range p.entries {
 		if !entry.hasFlag(weReleased) {
 			marked = append(marked, entryVal{
 				v: entry.clone,
 				e: entry,
 			})
 			entry.setFlag(weReleased)
+		}
+		if entry.hasFlag(weFinalized) {
 			entry.cleanup.Stop()
+			delete(p.entries, key)
 		}
 	}
 	p.pendingRelease = nil
-	p.entries = nil
 	p.mx.Unlock()
 
 	sort.Sort(marked)

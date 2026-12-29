@@ -33,6 +33,8 @@ type Runtime struct {
 	warner         Warner // Lua 5.4 introduces a warning system, implemented by this
 	reservedGlobal bool   // when true, "global" is a reserved keyword (LUA_COMPAT_GLOBAL off)
 
+	exit func(code int) // Ends the program for os.exit, os.Exit if nil (see SetExit)
+
 	// This has an almost empty implementation when the noquotas build tag is
 	// set.  It should allow the compiler to compile away almost all runtime
 	// context manager methods.
