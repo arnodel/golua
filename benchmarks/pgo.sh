@@ -25,6 +25,14 @@
 # such change but for each release: pgo.sum records the run loop the profile
 # was made for, and -c, which CI runs on a release tag, fails if the run loop
 # has changed since.
+#
+# A profile made on one architecture is used for all of them, and how well it
+# does can differ between them.  So for a release, make one on arm64 and one on
+# amd64, merge them with
+#
+#   go tool pprof -proto arm64.pgo amd64.pgo >default.pgo
+#
+# and compare the result with the previous profile on both.
 
 set -e
 benchtime=3s
