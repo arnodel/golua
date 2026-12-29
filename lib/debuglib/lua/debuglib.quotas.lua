@@ -7,11 +7,8 @@ local function used(f)
 end
 
 -- debug.getinfo charges the table it returns, like the equivalent table
--- constructor does.  All three arguments are passed because calling a Go
--- function with fewer arguments than it declares is charged a few bytes more,
--- which would hide the comparison.
-local co = coroutine.running()
-print(used(function() return debug.getinfo(co, 1, "") end) == used(function()
+-- constructor does.
+print(used(function() return debug.getinfo(1, "") end) == used(function()
     return {name="", currentline=0, source=""}
 end))
 --> =true

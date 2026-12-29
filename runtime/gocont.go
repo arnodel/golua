@@ -120,7 +120,7 @@ func (c *GoCont) RunInThread(t *Thread) (next Cont, err error) {
 		return
 	}
 	if c.args != nil {
-		t.ReleaseArrSize(unsafe.Sizeof(Value{}), c.nArgs)
+		t.ReleaseArrSize(unsafe.Sizeof(Value{}), len(c.args))
 		t.argsPool.release(c.args)
 	}
 	if c.hasEtc {
