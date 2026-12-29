@@ -220,6 +220,12 @@ do
     print((pcall(math.random, 2, 1)))
     --> =false
 
+    print(pcall(math.random, "x"))
+    --> ~^false\t.*#1 must be an integer
+
+    print(pcall(math.random, 1.5))
+    --> ~^false\t.*#1 must be an integer
+
     print(math.random(0, math.maxinteger) >= 0)
     --> =true
 
