@@ -70,6 +70,13 @@ func ToNumberValue(v Value) (Value, NumberType) {
 // from Lua code.  If it is a string, it requires one unit of CPU per 4 bytes
 // before reading it, because it can be of any length.
 func (r *Runtime) ToNumberValue(v Value) (Value, NumberType) {
+	// Numbers first: for them this does no more than the function.
+	switch v.NumberType() {
+	case IntType:
+		return v, IsInt
+	case FloatType:
+		return v, IsFloat
+	}
 	if s, ok := v.TryString(); ok {
 		r.RequireCPU(uint64(len(s) / 4))
 	}
