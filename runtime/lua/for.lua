@@ -199,3 +199,40 @@ do
     print(table.concat(t, ","))
     --> =3,-2,1
 end
+
+-- A string that can be converted to a number is accepted.  As a string is not
+-- an integer, the loop is done with floats if it is the start or the step.
+do
+    local function loop(start, stop, step)
+        local t = {}
+        for i = start, stop, step do t[#t+1] = i end
+        print(table.concat(t, " "))
+    end
+    loop(1, "3", 1)
+    --> =1 2 3
+    loop(1, "2.5", 1)
+    --> =1 2
+    loop("1", 3, 1)
+    --> =1.0 2.0 3.0
+    loop(3, 1, "-1")
+    --> =3.0 2.0 1.0
+    loop("0x1", " 2 ", "0.5")
+    --> =1.0 1.5 2.0
+    print(pcall(loop, "x", 1, 1))
+    --> ~false\t.*'for' initial value: expected number, got string
+    print(pcall(loop, 1, "x", 1))
+    --> ~false\t.*'for' limit: expected number, got string
+    print(pcall(loop, 1, 1, "x"))
+    --> ~false\t.*'for' step: expected number, got string
+    print(pcall(loop, 1, 2, "0"))
+    --> ~false\t.*'for' step is zero
+end
+
+-- When a loop is done with floats, the limit is converted to a float too.  Here
+-- that rounds it up to 2^63, which the loop reaches.
+do
+    local n = 0
+    for i = 0.0, math.maxinteger, 2^62 do n = n + 1 end
+    print(n)
+    --> =3
+end
