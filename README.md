@@ -15,6 +15,7 @@ library is mostly implemented.
 		- [Safe execution environment (alpha)](#safe-execution-environment-alpha)
 		- [Importing and using Go packages](#importing-and-using-go-packages)
 	- [Quick start: embedding golua](#quick-start-embedding-golua)
+		- [Using goroutines](#using-goroutines)
 		- [A faster build with golua's profile](#a-faster-build-with-goluas-profile)
 	- [Quick start: extending golua](#quick-start-extending-golua)
 	- [Aim](#aim)
@@ -214,6 +215,16 @@ It's very easy to embed the golua compiler / runtime in a Go program. The exampl
 	// --> 42
 	fmt.Println(sum.AsInt())
 ```
+
+### Using goroutines
+
+A `Runtime`, and the values that belong to it (tables, functions...), must not
+be used by several goroutines at the same time.  To run Lua code in parallel,
+give each goroutine its own `Runtime`.
+
+If other goroutines need to call into the same `Runtime`, for example to run
+event handlers, let one goroutine own it and send it the work to do on a
+channel.
 
 ### A faster build with golua's profile
 
