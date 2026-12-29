@@ -125,11 +125,19 @@ func difftime(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 
 func exit(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 	var (
-		code  = 0 // 0 for success, 1 for failure
+		code  = 0
 		close = false
 	)
-	if c.HasNonNilArg(0) && !rt.Truth(c.Arg(0)) {
-		code = 1
+	if c.HasNonNilArg(0) {
+		if success, ok := c.Arg(0).TryBool(); !ok {
+			n, err := c.IntArg(0)
+			if err != nil {
+				return nil, err
+			}
+			code = int(n)
+		} else if !success {
+			code = 1
+		}
 	}
 	if c.NArgs() > 1 {
 		close = rt.Truth(c.Arg(1))
