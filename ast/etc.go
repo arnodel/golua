@@ -27,7 +27,31 @@ func (e Etc) ProcessTailExp(p TailExpProcessor) {
 	p.ProcessEtcTailExp(e)
 }
 
+// InBrackets turns the receiver into a BEtc.
+func (e Etc) InBrackets() BEtc {
+	return BEtc{Location: e.Location}
+}
+
 // HWrite prints a tree representation of the node.
 func (e Etc) HWrite(w HWriter) {
 	w.Writef("...")
+}
+
+// BEtc is an ellipsis in brackets, "(...)".  It is one value, the first one, so
+// unlike Etc it is not a TailExpNode.
+type BEtc struct {
+	Location
+}
+
+var _ ExpNode = BEtc{}
+
+// ProcessExp uses the given ExpProcessor to process the receiver, which as an
+// expression is the same as an ellipsis without brackets.
+func (e BEtc) ProcessExp(p ExpProcessor) {
+	p.ProcessEtcExp(Etc{Location: e.Location})
+}
+
+// HWrite prints a tree representation of the node.
+func (e BEtc) HWrite(w HWriter) {
+	w.Writef("(...)")
 }
