@@ -12,3 +12,12 @@ print(used(function() return debug.getinfo(1, "") end) == used(function()
     return {name="", currentline=0, source=""}
 end))
 --> =true
+
+-- Looking at a function charges no more than looking at a level of the stack:
+-- no continuation is made for it.
+local function lf() end
+local level = used(function() return debug.getinfo(1) end)
+print(used(function() return debug.getinfo(lf) end) == level)
+--> =true
+print(used(function() return debug.getinfo(print) end) == level)
+--> =true

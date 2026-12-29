@@ -72,6 +72,19 @@ func (f *GoFunction) Continuation(t *Thread, next Cont) Cont {
 	return NewGoCont(t, f, next)
 }
 
+// DebugInfo returns debug info for the function.
+func (f *GoFunction) DebugInfo() *DebugInfo {
+	name := f.name
+	if name == "" {
+		name = "<go function>"
+	}
+	return &DebugInfo{
+		Source:      "[Go]",
+		CurrentLine: 0,
+		Name:        name,
+	}
+}
+
 // SolemnlyDeclareCompliance adds compliance flags to f.  See quotas.md for
 // details about compliance flags.
 func (f *GoFunction) SolemnlyDeclareCompliance(flags ComplianceFlags) {
