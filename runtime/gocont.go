@@ -9,11 +9,14 @@ import (
 // GoCont implements Cont for functions written in Go.
 type GoCont struct {
 	*GoFunction
-	r     *Runtime // Charged for converting arguments, see IntArg
 	next  Cont
 	args  []Value
 	etc   []Value // Only for functions with hasEtc; from argsPool, released with c
 	nArgs int
+
+	// The runtime to charge for converting arguments, for IntArg and FloatArg.
+	// TODO: pass it to them instead when the API can change, in v0.5.0 (#312).
+	r *Runtime
 }
 
 var _ Cont = (*GoCont)(nil)
