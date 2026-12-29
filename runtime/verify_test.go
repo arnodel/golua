@@ -11,7 +11,7 @@ import (
 
 // A frame with 2 registers, no upvalues, and 2 constants.
 func testCode(ops ...code.Opcode) *Code {
-	return &Code{code: ops, RegCount: 2, consts: []Value{IntValue(1), StringValue("x")}}
+	return &Code{code: ops, lines: make([]int32, len(ops)), RegCount: 2, consts: []Value{IntValue(1), StringValue("x")}}
 }
 
 var r0, r1, r2 = code.ValueReg(0), code.ValueReg(1), code.ValueReg(2)
@@ -27,13 +27,14 @@ func TestVerifyCounts(t *testing.T) {
 		{"too many upvalues", &Code{RegCount: 1, UpvalueCount: 257, UpNames: make([]string, 257)}, "upvalue count"},
 		{"negative upvalues", &Code{RegCount: 1, UpvalueCount: -1}, "upvalue count"},
 		{"names and upvalues disagree", &Code{RegCount: 1, UpvalueCount: 1}, "upvalue names"},
+		{"an opcode without a line", &Code{RegCount: 1, code: make([]code.Opcode, 2), lines: make([]int32, 1)}, "lines for"},
 	} {
 		err := c.code.verify()
 		if err == nil || !strings.Contains(err.Error(), c.want) {
 			t.Errorf("%s: got %v, want an error about the %s", c.name, err, c.want)
 		}
 	}
-	ok := &Code{code: []code.Opcode{code.Call(r0)}, RegCount: 256, UpvalueCount: 256, UpNames: make([]string, 256)}
+	ok := &Code{code: []code.Opcode{code.Call(r0)}, lines: []int32{1}, RegCount: 256, UpvalueCount: 256, UpNames: make([]string, 256)}
 	if err := ok.verify(); err != nil {
 		t.Errorf("largest frame: %v", err)
 	}
@@ -41,7 +42,7 @@ func TestVerifyCounts(t *testing.T) {
 
 func TestVerifyEntryLoads(t *testing.T) {
 	load := func(up, reg uint8) *Code {
-		return &Code{code: []code.Opcode{code.Call(r0)}, RegCount: 2, UpvalueCount: 1, UpNames: []string{"x"}, entryLoads: []code.EntryLoad{{Up: up, Reg: reg}}}
+		return &Code{code: []code.Opcode{code.Call(r0)}, lines: []int32{1}, RegCount: 2, UpvalueCount: 1, UpNames: []string{"x"}, entryLoads: []code.EntryLoad{{Up: up, Reg: reg}}}
 	}
 	if err := load(0, 1).verify(); err != nil {
 		t.Errorf("valid entry load: %v", err)

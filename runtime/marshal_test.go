@@ -2,8 +2,11 @@ package runtime
 
 import (
 	"bytes"
+	"encoding/binary"
 	"io"
+	"math"
 	"reflect"
+	"runtime"
 	"testing"
 )
 
@@ -139,5 +142,50 @@ func TestUnmarshalConst(t *testing.T) {
 				t.Errorf("UnmarshalConst() gotUsed = %v, want %v", gotUsed, tt.wantUsed)
 			}
 		})
+	}
+}
+
+// Lengths in a binary chunk come from the input.  Forged ones must not make
+// UnmarshalConst panic, nor allocate much more than the input holds, even with
+// no budget to stop it.
+func TestUnmarshalForgedLengths(t *testing.T) {
+	r := New(io.Discard)
+	// A chunk where every kind of thing with a length has some items.
+	clos, err := r.CompileAndLoadLuaChunk("test", []byte(`
+		local x, y = "abcdefgh", 1.5
+		return function() x = x .. "ijkl" return x, y end`), TableValue(r.GlobalEnv()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var w bytes.Buffer
+	if _, err := MarshalConst(&w, CodeValue(r.MainThread().RefactorCodeConsts(clos.Code)), 0); err != nil {
+		t.Fatal(err)
+	}
+	dump := w.Bytes()
+	if _, _, err := UnmarshalConst(bytes.NewReader(dump), 0); err != nil {
+		t.Fatalf("the dump itself doesn't load: %s", err)
+	}
+	// We do not look for the lengths: a number is forged at every position.
+	for i := len(marshalPrefix) + 1; i+8 <= len(dump); i++ {
+		for _, n := range []int64{-5, 1 << 32, 1 << 40, math.MaxInt64} {
+			forged := bytes.Clone(dump)
+			binary.LittleEndian.PutUint64(forged[i:], uint64(n))
+			var before, after runtime.MemStats
+			runtime.ReadMemStats(&before)
+			UnmarshalConst(bytes.NewReader(forged), 0)
+			runtime.ReadMemStats(&after)
+			if alloc := after.TotalAlloc - before.TotalAlloc; alloc > 1<<20 {
+				t.Errorf("%d at byte %d: allocated %d bytes", n, i, alloc)
+			}
+		}
+	}
+	// The name of the source comes first in the code, with its length.
+	i := bytes.Index(dump, []byte("test")) - 8
+	for _, n := range []int64{-5, 1 << 40} {
+		forged := bytes.Clone(dump)
+		binary.LittleEndian.PutUint64(forged[i:], uint64(n))
+		if _, _, err := UnmarshalConst(bytes.NewReader(forged), 0); err == nil {
+			t.Errorf("no error for length %d", n)
+		}
 	}
 }
