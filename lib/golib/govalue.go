@@ -183,12 +183,7 @@ func fillStruct(t *rt.Thread, s reflect.Value, v rt.Value) error {
 	if !ok {
 		return errors.New("fillStruct: can only fill from a table")
 	}
-	var fk, fv rt.Value
-	for {
-		fk, fv, ok = tbl.Next(fk)
-		if !ok || fk.IsNil() {
-			break
-		}
+	for fk, fv := range tbl.All() {
 		name, ok := fk.TryString()
 		if !ok {
 			return errors.New("fillStruct: table fields must be strings")
