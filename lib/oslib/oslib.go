@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"runtime"
+	"strings"
 	"syscall"
 	"time"
 
@@ -42,6 +43,11 @@ func load(r *rt.Runtime) (rt.Value, func()) {
 	r.SetEnvGoFunc(pkg, "execute", execute, 1, false, rt.NoYieldAcross)
 	return rt.TableValue(pkg), nil
 }
+
+// dateDirectiveCPU is the CPU that os.date requires for each directive in its
+// format, on top of one unit per 4 bytes of the format.  A directive takes
+// between 150 and 600 ns, about as long as Lua code that uses 50 units.
+const dateDirectiveCPU = 50
 
 func date(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 	var (
@@ -89,10 +95,12 @@ func date(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 		}
 	default:
 		{
+			t.RequireCPU(uint64(len(format)/4 + dateDirectiveCPU*strings.Count(format, "%")))
 			dateStr, fmtErr := strftime.StrictFormat(format, now)
 			if fmtErr != nil {
 				return nil, fmtErr
 			}
+			t.RequireBytes(len(dateStr))
 			date = rt.StringValue(dateStr)
 		}
 	}
