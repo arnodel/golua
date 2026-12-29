@@ -101,18 +101,10 @@ func PropagateCopies(c Code) Code {
 	// State for the current block.
 	var (
 		block     = -1
-		copies    map[Register]Register // destination -> source of a copy still valid
-		lastDef   map[Register]int      // last instruction writing the register (alone)
-		lastTouch map[Register]int      // last instruction reading or writing the register
+		copies    *validCopies
+		lastDef   map[Register]int // last instruction writing the register (alone)
+		lastTouch map[Register]int // last instruction reading or writing the register
 	)
-	invalidate := func(w Register) {
-		delete(copies, w)
-		for d, s := range copies {
-			if s == w {
-				delete(copies, d)
-			}
-		}
-	}
 
 	for i, instr := range instrs {
 		if b := a.blockOf[i]; b != block {
@@ -130,7 +122,7 @@ func PropagateCopies(c Code) Code {
 		// write must go to the same register as the read.
 		writes_ := instr.Writes()
 		for _, r := range instr.Reads() {
-			if s, ok := copies[r]; ok && !slices.Contains(writes_, r) {
+			if s, ok := copies.source[r]; ok && !slices.Contains(writes_, r) {
 				e.ReplaceRead(i, r, s)
 				reads[r]--
 				reads[s]++
@@ -149,7 +141,7 @@ func PropagateCopies(c Code) Code {
 						writes[mv.Src]--
 						reads[mv.Src]--
 						delete(lastDef, mv.Src)
-						invalidate(mv.Dst)
+						copies.invalidate(mv.Dst)
 						lastDef[mv.Dst] = d
 						lastTouch[mv.Dst] = i
 						continue
@@ -160,7 +152,7 @@ func PropagateCopies(c Code) Code {
 
 		// Writes end what was known about the register.
 		for _, w := range instr.Writes() {
-			invalidate(w)
+			copies.invalidate(w)
 			lastTouch[w] = i
 			delete(lastDef, w)
 		}
@@ -175,7 +167,7 @@ func PropagateCopies(c Code) Code {
 
 		// 3. Remember a copy of a named local or of a fixed cell.
 		if mv, ok := asMove(instr); ok && isCopy(regs, mv) {
-			copies[mv.Dst] = mv.Src
+			copies.add(mv)
 		}
 	}
 
@@ -196,12 +188,43 @@ func isCopy(regs []RegData, mv Transform) bool {
 	return mv.Src != mv.Dst && !dst.IsCell && (src.IsCell && src.IsFixed || !src.IsCell && src.IsLocal)
 }
 
+// validCopies are the copies valid at a point of a block.
+type validCopies struct {
+	source map[Register]Register   // destination -> source
+	dests  map[Register][]Register // source -> destinations, some perhaps not valid any more
+	looks  int                     // how many destinations invalidate has looked at
+}
+
+func newValidCopies() *validCopies {
+	return &validCopies{source: map[Register]Register{}, dests: map[Register][]Register{}}
+}
+
+// add records a copy just made.
+func (v *validCopies) add(mv Transform) {
+	v.source[mv.Dst] = mv.Src
+	v.dests[mv.Src] = append(v.dests[mv.Src], mv.Dst)
+}
+
+// invalidate forgets the copies into and of w, which is written.  It looks
+// only at the copies of w: a long block can have thousands of others.
+func (v *validCopies) invalidate(w Register) {
+	delete(v.source, w)
+	for _, d := range v.dests[w] {
+		v.looks++
+		if v.source[d] == w {
+			delete(v.source, d)
+		}
+	}
+	delete(v.dests, w)
+}
+
 // copies are the copies (as pairs of registers) a function's code makes that
 // may be read through, and for each block the ones available at its start:
 // made on every path into the block, with neither register written since.
 type copies struct {
 	pairs []Transform
 	in    []RegSet // indexed by block, then by pair
+	looks int      // how many pairs availableCopies looked at for the writes
 }
 
 // availableCopies works out the copies available at the start of each block,
@@ -230,21 +253,29 @@ func availableCopies(a *analysis) copies {
 		return cs
 	}
 
-	// What each block does to the copies it is entered with.
+	// What each block does to the copies it is entered with.  Going backwards,
+	// a copy counts if neither register is written after it, and a register
+	// written many times is dealt with once.
 	gen := make([]RegSet, len(g.Blocks))
 	kill := make([]RegSet, len(g.Blocks))
 	for b, blk := range g.Blocks {
 		gen[b], kill[b] = NewRegSet(n), NewRegSet(n)
-		for _, instr := range a.instrs[blk.Start:blk.End] {
-			for _, w := range instr.Writes() {
-				for _, p := range involving[w] {
-					kill[b].Add(Register(p))
-					gen[b].Remove(Register(p))
-				}
-			}
-			if mv, ok := asMove(instr); ok {
+		written := map[Register]bool{} // after the current instruction
+		for i := blk.End - 1; i >= blk.Start; i-- {
+			instr := a.instrs[i]
+			if mv, ok := asMove(instr); ok && !written[mv.Src] && !written[mv.Dst] {
 				if p, ok := index[mv]; ok {
 					gen[b].Add(Register(p))
+				}
+			}
+			for _, w := range instr.Writes() {
+				if written[w] {
+					continue
+				}
+				written[w] = true
+				for _, p := range involving[w] {
+					cs.looks++
+					kill[b].Add(Register(p))
 				}
 			}
 		}
@@ -291,16 +322,13 @@ func availableCopies(a *analysis) copies {
 	return cs
 }
 
-// at returns the copies available at the start of block b, as a map from
-// destination to source.
-func (cs copies) at(b int) map[Register]Register {
-	m := map[Register]Register{}
-	for p, mv := range cs.pairs {
-		if cs.in[b].Has(Register(p)) {
-			m[mv.Dst] = mv.Src
-		}
+// at returns the copies available at the start of block b.
+func (cs copies) at(b int) *validCopies {
+	v := newValidCopies()
+	for p := range cs.in[b].All() {
+		v.add(cs.pairs[p])
 	}
-	return m
+	return v
 }
 
 // asMove returns the instruction as a register copy, if it is one.

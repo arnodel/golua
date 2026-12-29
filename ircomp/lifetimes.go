@@ -38,7 +38,11 @@ import (
 // the whole function,
 // and first, which gives it slot 0.  Registers that receive upvalues are
 // taken by ProcessCode before anything else and left alone here.
-func computeLifetimes(c ir.Code) ir.Code {
+//
+// It also returns how many times it looked at a register, which must grow in
+// step with the code: a long table constructor has several registers for each
+// entry (see TestLifetimesWork).
+func computeLifetimes(c ir.Code) (_ ir.Code, looks int) {
 	instrs := make([]ir.Instruction, 0, len(c.Instructions))
 	lines := make([]int, 0, len(c.Lines))
 	for i, instr := range c.Instructions {
@@ -60,6 +64,7 @@ func computeLifetimes(c ir.Code) ir.Code {
 		first[r], last[r] = math.MaxInt, -1
 	}
 	at := func(r ir.Register, pos int) {
+		looks++
 		first[r] = min(first[r], pos)
 		last[r] = max(last[r], pos)
 	}
@@ -82,19 +87,29 @@ func computeLifetimes(c ir.Code) ir.Code {
 	g := ir.NewGraph(instrs)
 	liveIn, liveOut := g.Liveness(instrs, c.Registers)
 	for b, blk := range g.Blocks {
-		for r := ir.Register(0); r < ir.Register(n); r++ {
-			if liveIn[b].Has(r) {
-				at(r, 2*blk.Start)
-			}
-			if liveOut[b].Has(r) {
-				at(r, 2*blk.End-1)
-			}
+		for r := range liveIn[b].All() {
+			at(r, 2*blk.Start)
+		}
+		for r := range liveOut[b].All() {
+			at(r, 2*blk.End-1)
 		}
 	}
 	first[0], last[0] = 0, 2*len(instrs)-1
 	for _, r := range c.UpvalueDests {
 		last[r] = -1
 	}
+
+	// The positions are gone through in order below, so the registers are put
+	// in the order they are taken and released, rather than all looked at for
+	// each instruction.
+	used := make([]ir.Register, 0, n)
+	for r := range first {
+		if first[r] <= last[r] {
+			used = append(used, ir.Register(r))
+		}
+	}
+	toTake := sortByPos(used, first, 2*len(instrs))
+	toRelease := sortByPos(used, last, 2*len(instrs))
 
 	out := make([]ir.Instruction, 0, len(instrs)+2*n)
 	outLines := make([]int, 0, len(instrs)+2*n)
@@ -103,17 +118,15 @@ func computeLifetimes(c ir.Code) ir.Code {
 		outLines = append(outLines, line)
 	}
 	takes := func(pos int) {
-		for r := ir.Register(0); r < ir.Register(n); r++ {
-			if first[r] == pos && last[r] >= pos {
-				emit(ir.TakeRegister{Reg: r}, 0)
-			}
+		for ; len(toTake) > 0 && first[toTake[0]] == pos; toTake = toTake[1:] {
+			looks++
+			emit(ir.TakeRegister{Reg: toTake[0]}, 0)
 		}
 	}
 	releases := func(pos int) {
-		for r := ir.Register(0); r < ir.Register(n); r++ {
-			if last[r] == pos && first[r] <= pos {
-				emit(ir.ReleaseRegister{Reg: r}, 0)
-			}
+		for ; len(toRelease) > 0 && last[toRelease[0]] == pos; toRelease = toRelease[1:] {
+			looks++
+			emit(ir.ReleaseRegister{Reg: toRelease[0]}, 0)
 		}
 	}
 	for i, instr := range instrs {
@@ -125,5 +138,23 @@ func computeLifetimes(c ir.Code) ir.Code {
 	}
 	c.Instructions = slices.Clip(out)
 	c.Lines = slices.Clip(outLines)
-	return c
+	return c, looks
+}
+
+// sortByPos returns regs in the order of their positions pos, which are below
+// end.  Registers at the same position stay in the order they are in.
+func sortByPos(regs []ir.Register, pos []int, end int) []ir.Register {
+	next := make([]int, end+1) // where the next register at each position goes
+	for _, r := range regs {
+		next[pos[r]+1]++
+	}
+	for p := range end {
+		next[p+1] += next[p]
+	}
+	sorted := make([]ir.Register, len(regs))
+	for _, r := range regs {
+		sorted[next[pos[r]]] = r
+		next[pos[r]]++
+	}
+	return sorted
 }

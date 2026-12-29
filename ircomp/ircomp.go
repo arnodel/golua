@@ -54,7 +54,7 @@ func (kc *ConstantCompiler) ProcessNil(k ir.NilType) {
 // business: it computes them first, from liveness, whatever markers the code
 // may carry.
 func (kc *ConstantCompiler) ProcessCode(c ir.Code) {
-	c = computeLifetimes(c)
+	c, _ = computeLifetimes(c)
 	start := kc.builder.Offset()
 	regAllocator := &regAllocator{
 		registers:   c.Registers,

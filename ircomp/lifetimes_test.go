@@ -84,12 +84,44 @@ func TestComputeLifetimes(t *testing.T) {
 			[]Instruction{set(1), ret(0)},
 			[]Instruction{take(0), set(1), ret(0), release(0)}},
 	} {
-		got := computeLifetimes(testCode(4, tc.cells, tc.upvals, tc.in...))
+		got, _ := computeLifetimes(testCode(4, tc.cells, tc.upvals, tc.in...))
 		if g, w := render(got.Instructions), render(tc.want); g != w {
 			t.Errorf("%s:\ngot\n%swant\n%s", tc.name, g, w)
 		}
 		if len(got.Lines) != len(got.Instructions) {
 			t.Errorf("%s: %d lines for %d instructions", tc.name, len(got.Lines), len(got.Instructions))
+		}
+	}
+}
+
+// The work grows in step with the code: four times the code, four times the
+// registers looked at.  It counts the work rather than the time, so that a
+// slow machine doesn't matter.
+func TestLifetimesWork(t *testing.T) {
+	// Every instruction writes a new register: a long table constructor.
+	straight := func(n int) ir.Code {
+		var instrs []Instruction
+		for r := 1; r <= n; r++ {
+			instrs = append(instrs, set(Register(r)))
+		}
+		return testCode(n+1, nil, nil, append(instrs, ret(0))...)
+	}
+	// Every block has a new register: if r then r = k end, again and again.
+	blocks := func(n int) ir.Code {
+		var instrs []Instruction
+		for r := 1; r <= n; r++ {
+			instrs = append(instrs, set(Register(r)), jif(r, Register(r)), set(Register(r)), lbl(r))
+		}
+		return testCode(n+1, nil, nil, append(instrs, ret(0))...)
+	}
+	for _, tc := range []struct {
+		name string
+		code func(n int) ir.Code
+	}{{"straight", straight}, {"blocks", blocks}} {
+		_, small := computeLifetimes(tc.code(250))
+		_, big := computeLifetimes(tc.code(1000))
+		if small == 0 || big > 5*small {
+			t.Errorf("%s: looked at registers %d times for 250 registers, %d times for 1000", tc.name, small, big)
 		}
 	}
 }
