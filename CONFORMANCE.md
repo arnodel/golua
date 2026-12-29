@@ -28,7 +28,7 @@ These are minor incompatibilities or intentional design choices that we accept.
 | GOLUA-012 | Runtime | Stack overflow detection differs |
 | GOLUA-013 | Runtime | A yield can cross Go functions that allow it |
 | GOLUA-014 | Runtime | `debug.getinfo` differences |
-| GOLUA-015 | Runtime | Weak table GC timing differs |
+| GOLUA-015 | Runtime | Weak tables are not implemented |
 | GOLUA-016 | Runtime | `debug.upvalueid` fails for Go functions |
 | GOLUA-020 | Runtime | Random number generator differs |
 | GOLUA-021 | Runtime | `math.random` accepts extra arguments |
@@ -193,7 +193,7 @@ global *
 
 Multiple differences in coroutine closing:
 - A coroutine that closes itself gets an error, where C Lua ends it
-- Dead coroutine returning error on subsequent close behaves differently
+- Closing a coroutine that died with an error returns the error every time, where C Lua returns it once and `true` after that
 
 ---
 
@@ -226,10 +226,10 @@ What differs:
 
 ---
 
-### GOLUA-015: Weak table GC timing differs
+### GOLUA-015: Weak tables are not implemented
 **Test file**: closure.lua, coroutine.lua
 
-Go's garbage collector doesn't clear weak references at the same timing as Lua's GC. Tests that rely on immediate weak table clearing after `collectgarbage()` may fail.
+The `__mode` field of a metatable is ignored: a table keeps all its keys and values alive, and `collectgarbage()` removes nothing from it. Tests that rely on weak tables are skipped or adapted. See [#14](https://github.com/arnodel/golua/issues/14).
 
 ---
 

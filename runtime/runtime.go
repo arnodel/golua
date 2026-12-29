@@ -12,6 +12,9 @@ import (
 
 // A Runtime is a Lua runtime.  It contains all the global state of the runtime
 // (in particular a reference to the global environment and the main thread).
+//
+// A Runtime, and the values that belong to it, must not be used by several
+// goroutines at the same time.  Different Runtimes can run at the same time.
 type Runtime struct {
 	globalEnv *Table // The global table
 

@@ -260,8 +260,12 @@ func continueCall(t *Thread, f Value, next Cont) (Cont, error) {
 	return cont, err
 }
 
-// Call calls f with arguments args, pushing the results on next.  It may use
-// the metamethod '__call' if f is not callable.
+// Call calls f with arguments args, pushing the results on next, then runs next
+// and whatever continuations follow it, until there are none left or there is
+// an error.  It may use the metamethod '__call' if f is not callable.
+//
+// To get the results of f and run nothing more, use a Termination for next (see
+// NewTerminationWith), or Call1 if one result is enough.
 func Call(t *Thread, f Value, args []Value, next Cont) error {
 	if f.IsNil() {
 		return errors.New("attempt to call a nil value")
