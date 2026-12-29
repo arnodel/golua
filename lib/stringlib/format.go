@@ -27,7 +27,10 @@ func format(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 	return c.PushingNext1(t.Runtime, rt.StringValue(s)), nil
 }
 
-var errNotEnoughValues = errors.New("not enough values for format string")
+var (
+	errNotEnoughValues = errors.New("not enough values for format string")
+	errInvalidFormat   = errors.New("invalid format string")
+)
 
 // Format is the base for the implementation of lua string.format()
 //
@@ -200,8 +203,12 @@ OuterLoop:
 					// flag characters
 				default:
 					// Unrecognised verbs
-					return "", errors.New("invalid format string")
+					return "", errInvalidFormat
 				}
+			}
+			if i == len(format) {
+				// The format string ends before the conversion's letter.
+				return "", errInvalidFormat
 			}
 			args[j] = arg
 			j++
