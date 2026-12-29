@@ -55,3 +55,66 @@ print(runtime.callcontext({kill={memory=10000000, cpu=1000000}, flags="memsafe c
     return runtime.callcontext({kill={memory=1000000}}, coroutine.resume, co)
 end))
 --> =done	done	true
+
+-- A __close handler run by the end of a coroutine can run out of resources.
+-- That ends the context, like anywhere else: it used to crash the program,
+-- as the handler runs in the coroutine's goroutine.
+
+local function closing(f)
+    return setmetatable({}, {__close=f})
+end
+
+local function spin()
+    while true do end
+end
+
+local function fill()
+    local t = {}
+    while true do t[#t + 1] = {} end
+end
+
+-- After the body yields it fails, unless the coroutine is closed.
+local function suspended(handler)
+    local co = coroutine.create(function()
+        local x <close> = closing(function() print("not reached") end)
+        local y <close> = closing(handler)
+        coroutine.yield()
+        error("boom")
+    end)
+    coroutine.resume(co)
+    return co
+end
+
+for _, stop in ipairs{coroutine.close, coroutine.resume} do
+    local co
+    print(runtime.callcontext({kill={cpu=10000}}, function()
+        co = suspended(spin)
+        stop(co)
+    end))
+    print(coroutine.status(co))
+
+    print(runtime.callcontext({kill={memory=100000}}, function()
+        co = suspended(fill)
+        stop(co)
+    end))
+    print(coroutine.status(co))
+end
+--> =killed
+--> =dead
+--> =killed
+--> =dead
+--> =killed
+--> =dead
+--> =killed
+--> =dead
+
+-- When it is the body that runs out of resources the handlers are not called:
+-- there is nothing left to run them with.  They used to run without limits.
+
+print(runtime.callcontext({kill={cpu=10000}}, function()
+    coroutine.wrap(function()
+        local x <close> = closing(function() print("not reached") end)
+        spin()
+    end)()
+end))
+--> =killed

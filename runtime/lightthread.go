@@ -238,14 +238,22 @@ func (t *Thread) YieldFrom(c *GoCont) (Cont, error) {
 
 // endLight makes the light thread t dead, with the error it died of if any,
 // and returns the error it ends with.  As for any thread, what it had left
-// to close is closed then: values that an error has left behind in a call
+// to close is closed first: values that an error has left behind in a call
 // that no yield could cross.
+//
+// The handlers that this calls can resume threads that end here in their
+// turn, on the same Go stack, so it counts in resumeDepth as the loop does.
 func (t *Thread) endLight(err error) error {
-	t.status = ThreadDead
-	t.caller = nil
-	t.light = false
-	t.body = nil
-	t.closeErr = t.cleanupCloseStack(nil, 0, err)
+	t.resumeDepth++
+	defer func() {
+		t.resumeDepth--
+		t.closeStack.truncate(0) // Not empty if a handler ran out of resources
+		t.status = ThreadDead
+		t.caller = nil
+		t.light = false
+		t.body = nil
+	}()
+	t.closeErr = t.closePending(err)
 	return t.closeErr
 }
 

@@ -192,7 +192,7 @@ global *
 **Test file**: coroutine.lua
 
 Multiple differences in coroutine closing:
-- Closing a coroutine within `__close` may hang
+- A coroutine that closes itself gets an error, where C Lua ends it
 - Dead coroutine returning error on subsequent close behaves differently
 
 ---
