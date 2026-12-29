@@ -15,7 +15,7 @@ func tonumber(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 	next := c.Next()
 	n := c.Arg(0)
 	if nargs == 1 {
-		n, tp := rt.ToNumberValue(n)
+		n, tp := t.ToNumberValue(n)
 		if tp != rt.NaN {
 			t.Push1(next, n)
 		} else {
@@ -34,6 +34,7 @@ func tonumber(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 	if !ok {
 		return nil, errors.New("#1 must be a string")
 	}
+	t.RequireCPU(uint64(len(s) / 4)) // As ToNumberValue does
 	digits := bytes.TrimSpace([]byte(s))
 	if len(digits) == 0 {
 		t.Push1(next, rt.NilValue)
