@@ -261,25 +261,43 @@ func (t *Thread) startGoroutine(c Cont, isCall bool) {
 			args []Value
 			err  error
 		)
-		// If there was a panic due to an exceeded quota, we need to end the
-		// thread and propagate that panic to the calling thread
-		defer func() {
-			r := recover()
-			if r != nil {
-				switch r.(type) {
-				case ContextTerminationError:
-				case threadClose:
-					// This means we want to close the coroutine, so no panic!
-					r = nil
-				default:
-					panic(r)
-				}
-			}
-			t.end(args, err, r)
-		}()
-		err = t.runContinuation(c, isCall)
-		args = t.term.Etc()
+		exception := catchThreadExit(func() {
+			err = t.runContinuation(c, isCall)
+			args = t.term.Etc()
+		})
+		if exception == (threadClose{}) {
+			// This means we want to close the coroutine, so no panic!
+			exception = nil
+		}
+		if exception == nil {
+			// The handlers can run out of resources too.
+			exception = catchThreadExit(func() {
+				err = t.closePending(err)
+			})
+		}
+		t.end(args, err, exception)
 	}()
+}
+
+// catchThreadExit runs f in the goroutine of a thread and returns what it
+// panicked with, if that is one of the two panics that end the thread and not
+// the program: a ContextTerminationError, because the context has run out of
+// resources, which is to be propagated to the calling thread, or threadClose.
+//
+// Nothing recovers a panic that leaves the goroutine, so all Lua code that a
+// goroutine runs must be run in this.
+func catchThreadExit(f func()) (exception interface{}) {
+	defer func() {
+		switch r := recover(); r.(type) {
+		case nil:
+		case ContextTerminationError, threadClose:
+			exception = r
+		default:
+			panic(r)
+		}
+	}()
+	f()
+	return nil
 }
 
 // Status returns the status of a thread (suspended, running or dead).
@@ -391,8 +409,34 @@ func (t *Thread) Yield(args []Value) ([]Value, error) {
 	return t.getResumeValues()
 }
 
-// This turns off the thread, cleaning up its close stack.  The thread must be
-// running.
+// closePending calls the __close handlers of the values that the thread t has
+// left to close when its body is over, with the error it ended with if any,
+// and returns the error that the thread ends with.
+//
+// The thread is still running while it does that: the handlers can resume
+// other threads, and see this one as running and its caller as normal.  But
+// they cannot yield, as there is nothing left to resume.
+//
+// It panics if a handler runs out of resources.
+func (t *Thread) closePending(err error) error {
+	if t.closeStack.size() == 0 {
+		return err
+	}
+	// A dead thread's traceback shows where its body stopped, not a handler.
+	current := t.currentCont
+	t.noYieldDepth++
+	defer func() {
+		t.noYieldDepth--
+		t.currentCont = current
+	}()
+	return t.cleanupCloseStack(nil, 0, err) // TODO: not nil
+}
+
+// This turns off the thread and hands over to its caller, which gets the given
+// values.  The thread must be running, and must have called its pending
+// __close handlers (see closePending).  If it has some left that is because it
+// ran out of resources: there are none to run them with, so they are
+// discarded.
 func (t *Thread) end(args []Value, err error, exception interface{}) {
 	caller := t.caller
 	t.mux.Lock()
@@ -408,7 +452,7 @@ func (t *Thread) end(args []Value, err error, exception interface{}) {
 	close(t.resumeCh)
 	t.status = ThreadDead
 	t.caller = nil
-	err = t.cleanupCloseStack(nil, 0, err) // TODO: not nil
+	t.closeStack.truncate(0)
 	t.closeErr = err
 	// Before the caller gets the values: from then on it is the caller that
 	// runs, and this goroutine must touch nothing they share.

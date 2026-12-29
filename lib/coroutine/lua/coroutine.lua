@@ -448,3 +448,98 @@ do
     print(table.concat(log, " "))
     --> =closed: in tostring
 end
+
+-- A __close handler run by the end of its coroutine sees that coroutine as
+-- running, and can use other coroutines.
+do
+    local function closing(f)
+        return setmetatable({}, {__close = f})
+    end
+
+    -- A coroutine that yields in a metamethod, so it has a goroutine.
+    local function withGoroutine()
+        local co = coroutine.create(function()
+            return #setmetatable({}, {__len = function()
+                coroutine.yield()
+                return 42
+            end})
+        end)
+        coroutine.resume(co)
+        return co
+    end
+
+    -- The handler uses its own coroutine, and the one that closes it.
+    local co, closer
+    local function useBoth()
+        print(coroutine.running() == co, coroutine.status(co), coroutine.status(closer))
+        print(coroutine.resume(co))
+        print(pcall(coroutine.close, co))
+        print(coroutine.resume(closer))
+        print(pcall(coroutine.close, closer))
+    end
+    co = coroutine.create(function()
+        local x <close> = closing(useBoth)
+        coroutine.yield()
+    end)
+    coroutine.resume(co)
+    closer = coroutine.create(function()
+        print(coroutine.close(co))
+    end)
+    coroutine.resume(closer)
+    --> =true	running	normal
+    --> =false	cannot resume running thread
+    --> ~false\t.*cannot close running thread
+    --> =false	cannot resume running thread
+    --> ~false\t.*cannot close normal thread
+    --> =true
+    print(coroutine.status(co), coroutine.status(closer))
+    --> =dead	dead
+
+    -- The handler resumes and closes other coroutines.
+    local function useOthers()
+        print(coroutine.resume(withGoroutine()))
+        print(coroutine.close(withGoroutine()))
+    end
+    co = coroutine.create(function()
+        local x <close> = closing(useOthers)
+        coroutine.yield()
+    end)
+    coroutine.resume(co)
+    print(coroutine.close(co))
+    --> =true	42
+    --> =true
+    --> =true
+
+    -- The same in a coroutine without a goroutine: its value is left to close
+    -- by an error in a call that no yield can cross.
+    local function failInSort(handler)
+        return function()
+            table.sort({3, 2, 1}, function()
+                local x <close> = closing(handler)
+                error("boom", 0)
+            end)
+        end
+    end
+    co = coroutine.create(failInSort(function()
+        print(coroutine.status(co))
+        useOthers()
+    end))
+    print((coroutine.resume(co)))
+    --> =running
+    --> =true	42
+    --> =true
+    --> =false
+    print(coroutine.status(co))
+    --> =dead
+
+    -- Such coroutines ending in each other's handlers use the same Go stack:
+    -- there is a limit to how deep that goes.
+    local depth = 0
+    local failDeeper
+    failDeeper = failInSort(function()
+        depth = depth + 1
+        coroutine.resume(coroutine.create(failDeeper))
+    end)
+    print((coroutine.resume(coroutine.create(failDeeper))), depth < 1000)
+    --> =false	true
+end
