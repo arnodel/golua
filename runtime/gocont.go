@@ -142,17 +142,9 @@ func (c *GoCont) Parent() Cont {
 	return c.next
 }
 
-// DebugInfo returns c's debug info.
+// DebugInfo returns c's debug info, which is that of its function.
 func (c *GoCont) DebugInfo() *DebugInfo {
-	name := c.name
-	if name == "" {
-		name = "<go function>"
-	}
-	return &DebugInfo{
-		Source:      "[Go]",
-		CurrentLine: 0,
-		Name:        name,
-	}
+	return c.GoFunction.DebugInfo()
 }
 
 // NArgs returns the number of args pushed to the continuation.

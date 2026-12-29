@@ -813,19 +813,11 @@ func (c *LuaCont) DebugInfo() *DebugInfo {
 	if !c.running {
 		pc--
 	}
-	var currentLine int32 = -1
+	info := c.Closure.DebugInfo()
 	if pc >= 0 && int(pc) < len(c.lines) {
-		currentLine = c.lines[pc]
+		info.CurrentLine = c.lines[pc]
 	}
-	name := c.name
-	if name == "" {
-		name = "<lua function>"
-	}
-	return &DebugInfo{
-		Source:      c.source,
-		Name:        name,
-		CurrentLine: currentLine,
-	}
+	return info
 }
 
 func (c *LuaCont) clearReg(reg code.Reg) {

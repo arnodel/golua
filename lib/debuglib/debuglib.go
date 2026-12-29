@@ -42,8 +42,7 @@ func getinfo(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 	}
 	var (
 		thread *rt.Thread
-		idx    int64
-		cont   rt.Cont
+		info   *rt.DebugInfo
 		what   string
 		fIdx   int
 	)
@@ -58,32 +57,22 @@ func getinfo(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 	}
 	switch arg := c.Arg(fIdx); arg.Type() {
 	case rt.IntType:
-		idx = arg.AsInt()
+		info = levelInfo(thread, arg.AsInt())
 	case rt.FunctionType:
-		term := rt.NewTerminationWith(c, 0, false)
-		cont = arg.AsCallable().Continuation(t, term)
+		info = functionInfo(arg.AsCallable())
 	case rt.FloatType:
-		var tp rt.NumberType
-		idx, tp = rt.FloatToInt(arg.AsFloat())
+		idx, tp := rt.FloatToInt(arg.AsFloat())
 		if tp != rt.IsInt {
 			return nil, errors.New("f should be an integer or function")
 		}
+		info = levelInfo(thread, idx)
 	default:
 		return nil, errors.New("f should be an integer or function")
-	}
-	if cont == nil {
-		cont = thread.CurrentCont()
-	}
-	for idx > 0 && cont != nil {
-		cont = cont.Parent()
-		idx--
 	}
 	// TODO: support what arg
 	_ = what
 	next := c.Next()
-	if cont == nil {
-		t.Push1(next, rt.NilValue)
-	} else if info := cont.DebugInfo(); info == nil {
+	if info == nil {
 		t.Push1(next, rt.NilValue)
 	} else {
 		res := t.NewTableWithCapacity(0, 3)
@@ -93,6 +82,29 @@ func getinfo(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 		t.Push1(next, rt.TableValue(res))
 	}
 	return next, nil
+}
+
+// levelInfo returns the debug info of what is running at the given level of the
+// thread's stack, or nil if the stack has fewer levels.
+func levelInfo(thread *rt.Thread, level int64) *rt.DebugInfo {
+	cont := thread.CurrentCont()
+	for level > 0 && cont != nil {
+		cont = cont.Parent()
+		level--
+	}
+	if cont == nil {
+		return nil
+	}
+	return cont.DebugInfo()
+}
+
+// functionInfo returns the debug info of f, or nil if it is of a type that has
+// none.  Lua functions and Go functions do.
+func functionInfo(f rt.Callable) *rt.DebugInfo {
+	if f, ok := f.(interface{ DebugInfo() *rt.DebugInfo }); ok {
+		return f.DebugInfo()
+	}
+	return nil
 }
 
 func getupvalue(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {

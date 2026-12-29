@@ -62,3 +62,11 @@ foo(co, 1.0)
 
 print(pcall(foo, co, 1.5))
 --> ~false\t.*
+
+-- Functions that are not running
+
+foo(print)
+--> =print	0	[Go]
+
+foo(function() end)
+--> =<lua function>	-1	luatest

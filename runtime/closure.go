@@ -48,6 +48,20 @@ func (c *Closure) Continuation(t *Thread, next Cont) Cont {
 	return NewLuaCont(t, c, next)
 }
 
+// DebugInfo returns debug info for the function itself, whether it is running or
+// not, so its CurrentLine is -1.
+func (c *Closure) DebugInfo() *DebugInfo {
+	name := c.name
+	if name == "" {
+		name = "<lua function>"
+	}
+	return &DebugInfo{
+		Source:      c.source,
+		Name:        name,
+		CurrentLine: -1,
+	}
+}
+
 // GetUpvalue returns the upvalue for c at index n.
 func (c *Closure) GetUpvalue(n int) Value {
 	return c.Upvalues[n].get()
