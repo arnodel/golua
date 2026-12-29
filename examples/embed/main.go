@@ -10,6 +10,7 @@ import (
 func main() {
 	// First we obtain a new Lua runtime which outputs to stdout
 	r := rt.New(os.Stdout)
+	defer r.Close(nil)
 
 	// This is the chunk we want to run.  It returns an adding function.
 	source := []byte(`return function(x, y) return x + y end`)
