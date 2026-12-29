@@ -180,6 +180,13 @@ do
     unpack("z", "ho\0")
     --> =ho	4
 
+    -- Empty strings, at the end of the data
+    unpack("s1", "\0")
+    --> =	2
+
+    unpack("c0", "")
+    --> =	1
+
     local function unpackError(...)
         if pcall(string.unpack, ...) then
             print("NO ERROR")
@@ -198,6 +205,10 @@ do
     unpackError("c5", "abcd")
     unpackError("By", "a")
     unpackError("s1", "\x3ab")
+    unpackError("s8", ("\xff"):rep(8)) -- length is not an int64
+    unpackError("<s8", "\xff\0\0\0\0\0\0\x7f") -- length is huge
+    unpackError("c999999999999", "abc") -- same, from the format
+    unpackError("bs1", "a\1") -- nothing left after the length
     unpackError("XX", "hello")
     unpackError("X ", "hello")
     unpackError("Xz", "a\0") -- z has no alignment

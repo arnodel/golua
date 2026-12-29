@@ -99,7 +99,7 @@ func UnpackString(format, pack string, j int, budget uint64) (vals []rt.Value, n
 		case 'c':
 			_ = u.align(0) &&
 				u.mustGetOptSize() &&
-				u.readStr(int(u.optSize)) &&
+				u.readStr(uint64(u.optSize)) &&
 				u.add(rt.StringValue(u.strVal))
 		case 'z':
 			if !u.align(0) {
@@ -127,7 +127,7 @@ func UnpackString(format, pack string, j int, budget uint64) (vals []rt.Value, n
 			_ = u.smallOptSize(8) &&
 				u.align(u.optSize) &&
 				u.readVarUint() &&
-				u.readStr(int(u.intVal)) &&
+				u.readStr(uint64(u.intVal)) &&
 				u.add(rt.StringValue(u.strVal))
 		case 'x':
 			_ = u.skip(1)
@@ -196,16 +196,21 @@ func (u *unpacker) read(sz uint64, x interface{}) bool {
 	return true
 }
 
-func (u *unpacker) readStr(n int) (ok bool) {
-	if !u.consumeBudget(uint64(n)) {
+// readStr reads a string of length n.  The length comes from the format or
+// from the data, so it can be anything: it is compared with what is left of
+// the data before anything is allocated or charged for it.
+func (u *unpacker) readStr(n uint64) bool {
+	if n > uint64(len(u.pack)-u.j) {
+		u.err = errUnexpectedPackEnd
 		return false
 	}
-	b := make([]byte, n)
-	ok = u.read(0, b)
-	if ok {
-		u.strVal = string(b)
+	if !u.consumeBudget(n) {
+		return false
 	}
-	return
+	end := u.j + int(n)
+	u.strVal = string(u.pack[u.j:end])
+	u.j = end
+	return true
 }
 
 func (u *unpacker) readVarUint() (ok bool) {

@@ -55,4 +55,8 @@ do
 
     print(runtime.callcontext({kill={memory=2000}}, string.unpack, fmt:rep(20), packed1000:rep(20)))
     --> =killed
+
+    -- a length that the data does not hold is an error, and costs nothing
+    print(runtime.callcontext({kill={memory=2000, cpu=1000}}, pcall, string.unpack, "s8", ("\xff"):rep(8)))
+    --> ~^done\tfalse\t.*too short
 end
