@@ -623,8 +623,13 @@ RunLoop:
 					done = forPassedInt(n, lim, st) || forPassedInt(s, n, st)
 					next = IntValue(n)
 				} else {
-					next, _ = Add(start, step)
-					done = forPassed(next, stop, step) || forPassed(start, next, step)
+					// A float loop: preparation made them all floats.  The
+					// loop goes on only if the next value is within the
+					// limit, which is never so if one of them is NaN.
+					st, lim := step.AsFloat(), stop.AsFloat()
+					n := start.AsFloat() + st
+					done = !(st > 0 && n <= lim || st < 0 && n >= lim)
+					next = FloatValue(n)
 				}
 				if !done {
 					setReg(regs, startReg, next)
