@@ -236,3 +236,20 @@ do
     print(n)
     --> =3
 end
+
+-- A loop ends if its variable, limit or step is NaN.
+do
+    local nan = 0/0
+    local function count(start, stop, step)
+        local n = 0
+        for i = start, stop, step do
+            n = n + 1
+            if n == 10 then break end
+        end
+        return n
+    end
+    print(count(nan, 3, 1), count(1.0, nan, 1), count(3, 1, nan))
+    --> =1	1	1
+    print(count(1, 3, nan), count(nan, nan, -1), count(1, nan, 1))
+    --> =0	1	0
+end
