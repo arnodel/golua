@@ -19,11 +19,21 @@ type packer struct {
 	strVal   string       // Current string value (if applicable)
 	w        bytes.Buffer // Where the output is written
 
-	budget uint64 // Number of bytes we are allowed to write before stopping (0 means unbounded)
-	used   uint64 // Number of bytes written so far
+	r      *rt.Runtime // Charged for converting strings to numbers, unless nil
+	budget uint64      // Number of bytes we are allowed to write before stopping (0 means unbounded)
+	used   uint64      // Number of bytes written so far
 }
 
+// PackValues packs values according to format, writing at most budget bytes (0
+// means unbounded).  It returns the packed string and the number of bytes
+// written.
 func PackValues(format string, values []rt.Value, budget uint64) (string, uint64, error) {
+	return packValues(nil, format, values, budget)
+}
+
+// packValues is like PackValues, but r is charged for converting strings to
+// numbers.
+func packValues(r *rt.Runtime, format string, values []rt.Value, budget uint64) (string, uint64, error) {
 	p := &packer{
 		packFormatReader: packFormatReader{
 			format:       format,
@@ -31,6 +41,7 @@ func PackValues(format string, values []rt.Value, budget uint64) (string, uint64
 			maxAlignment: defaultMaxAlignement,
 		},
 		values: values,
+		r:      r,
 		budget: budget,
 	}
 	for p.hasNext() {
@@ -143,11 +154,25 @@ func (p *packer) nextValue() bool {
 	return false
 }
 
+func (p *packer) toInt(v rt.Value) (int64, bool) {
+	if p.r == nil {
+		return rt.ToInt(v)
+	}
+	return p.r.ToInt(v)
+}
+
+func (p *packer) toFloat(v rt.Value) (float64, bool) {
+	if p.r == nil {
+		return rt.ToFloat(v)
+	}
+	return p.r.ToFloat(v)
+}
+
 func (p *packer) nextIntValue() bool {
 	if !p.nextValue() {
 		return false
 	}
-	n, ok := rt.ToInt(p.val)
+	n, ok := p.toInt(p.val)
 	if !ok {
 		p.err = errBadType
 		return false
@@ -160,7 +185,7 @@ func (p *packer) nextFloatValue() bool {
 	if !p.nextValue() {
 		return false
 	}
-	f, ok := rt.ToFloat(p.val)
+	f, ok := p.toFloat(p.val)
 	if !ok {
 		p.err = errBadType
 		return false

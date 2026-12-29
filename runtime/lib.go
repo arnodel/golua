@@ -367,7 +367,7 @@ func IntLen(t *Thread, v Value) (int64, error) {
 	if err != nil {
 		return 0, err
 	}
-	l, ok := ToInt(res)
+	l, ok := t.ToInt(res)
 	if !ok {
 		return l, errors.New("len should return an integer")
 	}

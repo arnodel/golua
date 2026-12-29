@@ -293,7 +293,7 @@ func iolines(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 			return nil, ioErr
 		}
 	}
-	readers, fmtErr := getFormatReaders(c.Etc())
+	readers, fmtErr := getFormatReaders(t.Runtime, c.Etc())
 	if fmtErr != nil {
 		return nil, fmtErr
 	}
@@ -308,7 +308,7 @@ func filelines(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 	if err != nil {
 		return nil, err
 	}
-	readers, fmtErr := getFormatReaders(c.Etc())
+	readers, fmtErr := getFormatReaders(t.Runtime, c.Etc())
 	if fmtErr != nil {
 		return nil, fmtErr
 	}

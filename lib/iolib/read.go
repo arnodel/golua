@@ -9,7 +9,7 @@ import (
 
 func ioread(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 	next := c.Next()
-	readers, fmtErr := getFormatReaders(c.Etc())
+	readers, fmtErr := getFormatReaders(t.Runtime, c.Etc())
 	if fmtErr != nil {
 		return nil, fmtErr
 	}
@@ -29,7 +29,7 @@ func fileread(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 		return nil, err
 	}
 	next := c.Next()
-	readers, fmtErr := getFormatReaders(c.Etc())
+	readers, fmtErr := getFormatReaders(t.Runtime, c.Etc())
 	if fmtErr != nil {
 		return nil, fmtErr
 	}
@@ -45,8 +45,8 @@ type formatReader func(*File) (rt.Value, error)
 var errInvalidFormat = errors.New("invalid format")
 var errFormatOutOfRange = errors.New("format out of range")
 
-func getFormatReader(fmt rt.Value) (reader formatReader, err error) {
-	if n, ok := rt.ToInt(fmt); ok {
+func getFormatReader(r *rt.Runtime, fmt rt.Value) (reader formatReader, err error) {
+	if n, ok := r.ToInt(fmt); ok {
 		if n < 0 {
 			return nil, errFormatOutOfRange
 		}
@@ -70,10 +70,10 @@ func getFormatReader(fmt rt.Value) (reader formatReader, err error) {
 	return
 }
 
-func getFormatReaders(fmts []rt.Value) ([]formatReader, error) {
+func getFormatReaders(r *rt.Runtime, fmts []rt.Value) ([]formatReader, error) {
 	readers := make([]formatReader, len(fmts))
 	for i, fmt := range fmts {
-		reader, err := getFormatReader(fmt)
+		reader, err := getFormatReader(r, fmt)
 		if err != nil {
 			return nil, err
 		}

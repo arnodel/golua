@@ -114,7 +114,7 @@ func char(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 	vals := c.Etc()
 	buf := make([]byte, len(vals))
 	for i, v := range vals {
-		x, ok := rt.ToInt(v)
+		x, ok := t.ToInt(v)
 		if !ok {
 			return nil, errors.New("arguments must be integers")
 		}

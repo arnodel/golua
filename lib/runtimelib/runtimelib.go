@@ -174,20 +174,20 @@ func getTimeVal(t *rt.Thread, resources rt.Value) (uint64, error) {
 		return 0, err
 	}
 	if !val.IsNil() {
-		return validateTimeVal(val, 1000, secondsName)
+		return validateTimeVal(t, val, 1000, secondsName)
 	}
 	val, err = rt.Index(t, resources, millisString)
 	if err != nil {
 		return 0, err
 	}
-	return validateTimeVal(val, 1, millisName)
+	return validateTimeVal(t, val, 1, millisName)
 }
 
-func validateTimeVal(val rt.Value, factor float64, name string) (uint64, error) {
+func validateTimeVal(t *rt.Thread, val rt.Value, factor float64, name string) (uint64, error) {
 	if val.IsNil() {
 		return 0, nil
 	}
-	s, ok := rt.ToFloat(val)
+	s, ok := t.ToFloat(val)
 	if !ok {
 		return 0, fmt.Errorf("%s must be a numeric value", name)
 	}

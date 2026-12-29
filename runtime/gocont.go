@@ -13,6 +13,10 @@ type GoCont struct {
 	args  []Value
 	etc   []Value // Only for functions with hasEtc; from argsPool, released with c
 	nArgs int
+
+	// The runtime to charge for converting arguments, for IntArg and FloatArg.
+	// TODO: pass it to them instead when the API can change, in v0.5.0 (#312).
+	r *Runtime
 }
 
 var _ Cont = (*GoCont)(nil)
@@ -28,13 +32,11 @@ func NewGoCont(t *Thread, f *GoFunction, next Cont) *GoCont {
 		etc = t.argsPool.get(0)
 	}
 	t.RequireSize(unsafe.Sizeof(GoCont{}))
-	cont := t.goContPool.get()
-	*cont = GoCont{
-		GoFunction: f,
-		args:       args,
-		etc:        etc,
-		next:       next,
-	}
+	cont := t.goContPool.get(t.Runtime)
+	cont.GoFunction = f
+	cont.args = args
+	cont.etc = etc
+	cont.next = next
 	return cont
 }
 
@@ -249,9 +251,14 @@ func (c *GoCont) ThreadArg(n int) (*Thread, error) {
 }
 
 // IntArg returns the n-th argument as an Int if possible, otherwise a
-// non-nil error.  No range check!
+// non-nil error.  Converting a string requires CPU, see Runtime.ToInt.  No
+// range check!
 func (c *GoCont) IntArg(n int) (int64, error) {
-	i, ok := ToInt(c.Arg(n))
+	arg := c.Arg(n)
+	if i, ok := arg.TryInt(); ok {
+		return i, nil
+	}
+	i, ok := c.r.ToInt(arg)
 	if !ok {
 		return 0, fmt.Errorf("#%d must be an integer", n+1)
 	}
@@ -259,9 +266,14 @@ func (c *GoCont) IntArg(n int) (int64, error) {
 }
 
 // FloatArg returns the n-th argument as a Float if possible, otherwise a
-// non-nil error.  No range check!
+// non-nil error.  Converting a string requires CPU, see Runtime.ToFloat.  No
+// range check!
 func (c *GoCont) FloatArg(n int) (float64, error) {
-	x, ok := ToFloat(c.Arg(n))
+	arg := c.Arg(n)
+	if x, ok := arg.TryFloat(); ok {
+		return x, nil
+	}
+	x, ok := c.r.ToFloat(arg)
 	if !ok {
 		return 0, fmt.Errorf("#%d must be a number", n+1)
 	}

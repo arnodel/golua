@@ -78,9 +78,54 @@ func (r *Runtime) ToNumberValue(v Value) (Value, NumberType) {
 		return v, IsFloat
 	}
 	if s, ok := v.TryString(); ok {
-		r.RequireCPU(uint64(len(s) / 4))
+		r.requireReadNumber(s)
 	}
 	return ToNumberValue(v)
+}
+
+// ToNumber is like the function of the same name, for a value that comes from
+// Lua code: see Runtime.ToNumberValue.
+func (r *Runtime) ToNumber(v Value) (int64, float64, NumberType) {
+	switch v.iface.(type) {
+	case int64:
+		return v.AsInt(), 0, IsInt
+	case float64:
+		return 0, v.AsFloat(), IsFloat
+	case string:
+		r.requireReadNumber(v.AsString())
+	}
+	return ToNumber(v)
+}
+
+// ToInt is like the function of the same name, for a value that comes from Lua
+// code: see Runtime.ToNumberValue.
+func (r *Runtime) ToInt(v Value) (int64, bool) {
+	if n, ok := v.TryInt(); ok {
+		return n, true
+	}
+	if s, ok := v.TryString(); ok {
+		r.requireReadNumber(s)
+	}
+	return ToInt(v)
+}
+
+// ToFloat is like the function of the same name, for a value that comes from
+// Lua code: see Runtime.ToNumberValue.
+func (r *Runtime) ToFloat(v Value) (float64, bool) {
+	switch v.iface.(type) {
+	case int64:
+		return float64(v.AsInt()), true
+	case float64:
+		return v.AsFloat(), true
+	case string:
+		r.requireReadNumber(v.AsString())
+	}
+	return ToFloat(v)
+}
+
+// requireReadNumber requires the CPU for reading s as a number.
+func (r *Runtime) requireReadNumber(s string) {
+	r.RequireCPU(uint64(len(s) / 4))
 }
 
 // ToInt returns v as an Int and true if v is actually a valid integer.

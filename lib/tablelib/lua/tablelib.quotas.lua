@@ -234,3 +234,13 @@ do
     print(runtime.callcontext({kill={memory=100}}, fill_large_table))
     --> =killed
 end
+
+-- A length that __len gives as a string is charged for.
+do
+    local digits = ("0"):rep(4000) .. "1"
+    local t = setmetatable({"x"}, {__len=function() return digits end})
+    print((runtime.callcontext({kill={cpu=500}}, table.concat, t)))
+    --> =killed
+    print((runtime.callcontext({kill={cpu=5000}}, table.concat, t)))
+    --> =done
+end

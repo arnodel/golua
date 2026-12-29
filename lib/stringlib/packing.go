@@ -90,7 +90,7 @@ func pack(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 	if err != nil {
 		return nil, err
 	}
-	res, used, perr := PackValues(string(format), c.Etc(), t.LinearUnused(10))
+	res, used, perr := packValues(t.Runtime, string(format), c.Etc(), t.LinearUnused(10))
 	t.LinearRequire(10, used)
 	if perr != nil {
 		return nil, perr

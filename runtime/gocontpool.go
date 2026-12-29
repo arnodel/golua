@@ -11,9 +11,11 @@ type goContPool struct {
 	next  int
 }
 
-func (p *goContPool) get() *GoCont {
+// get returns a GoCont where only r is set.  All the calls to a pool must pass
+// the same r, because a GoCont keeps it when it is released.
+func (p *goContPool) get(r *Runtime) *GoCont {
 	if p.next == 0 {
-		return new(GoCont)
+		return &GoCont{r: r}
 	}
 	p.next--
 	c := p.conts[p.next]
@@ -22,7 +24,7 @@ func (p *goContPool) get() *GoCont {
 }
 
 func (p *goContPool) release(c *GoCont) {
-	*c = GoCont{}
+	*c = GoCont{r: c.r}
 	if p.next == goContPoolSize {
 		return
 	}

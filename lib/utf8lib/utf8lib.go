@@ -43,7 +43,7 @@ func char(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 	bufLen := 0
 	t.RequireCPU(uint64(len(runes)))
 	for i, r := range runes {
-		n, ok := rt.ToInt(r)
+		n, ok := t.ToInt(r)
 		if !ok {
 			return nil, fmt.Errorf("#%d should be an integer", i+1)
 		}

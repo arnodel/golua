@@ -88,3 +88,12 @@ do
     --> =killed
 end
 
+
+-- A code point given as a string is charged for.
+do
+    local digits = ("0"):rep(4000) .. "1"
+    print((runtime.callcontext({kill={cpu=500}}, utf8.char, digits)))
+    --> =killed
+    print((runtime.callcontext({kill={cpu=5000}}, utf8.char, digits)))
+    --> =done
+end

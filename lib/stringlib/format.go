@@ -72,7 +72,7 @@ OuterLoop:
 					if len(args) <= j {
 						return "", errNotEnoughValues
 					}
-					n, ok := rt.ToInt(values[j])
+					n, ok := t.ToInt(values[j])
 					if !ok {
 						return "", errors.New("invalid value for integer format")
 					}
@@ -86,7 +86,7 @@ OuterLoop:
 					if len(args) <= j {
 						return "", errNotEnoughValues
 					}
-					n, ok := rt.ToInt(values[j])
+					n, ok := t.ToInt(values[j])
 					if !ok {
 						return "", errors.New("invalid value for integer format")
 					}
@@ -115,7 +115,7 @@ OuterLoop:
 					if len(args) <= j {
 						return "", errNotEnoughValues
 					}
-					f, ok := rt.ToFloat(values[j])
+					f, ok := t.ToFloat(values[j])
 					if !ok {
 						return "", errors.New("invalid value for float format")
 					}
