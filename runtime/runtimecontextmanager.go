@@ -37,6 +37,13 @@ type runtimeContextManager struct {
 	id     uint64
 	lastID *uint64
 
+	// live is the manager that holds the current context, which is this one
+	// unless this is the copy of an ancestor or of a finished context.
+	live *runtimeContextManager
+
+	// handle stands for this context outside the manager, see contextHandle.
+	handle *contextHandle
+
 	messageHandler Callable
 
 	// The continuation that was running when the context started: the
@@ -64,6 +71,8 @@ var _ RuntimeContext = (*runtimeContextManager)(nil)
 
 func (m *runtimeContextManager) initRoot() {
 	m.lastID = new(uint64)
+	m.live = m
+	m.handle = &contextHandle{live: m}
 	m.gcPolicy = IsolateGCPolicy
 	m.weakRefPool = NewWeakPool()
 	m.fsAccess = safeio.Unrestricted
@@ -102,22 +111,38 @@ func (m *runtimeContextManager) CheckRequiredFlags(flags ComplianceFlags) error 
 }
 
 func (m *runtimeContextManager) Parent() RuntimeContext {
-	return m.parent
+	if m.parent == nil {
+		return nil
+	}
+	return m.parent.handle
 }
 
+// SetStopLevel asks for the context to stop.  A HardStop terminates it, which
+// ends the contexts that run inside it too: the current one is terminated now,
+// and each of the others, up to and including m, when it is current again (see
+// PopContext).  A context that has finished is not affected.
 func (m *runtimeContextManager) SetStopLevel(stopLevel StopLevel) {
 	m.stopLevel |= stopLevel
-	if stopLevel&HardStop != 0 && m.status == StatusLive {
-		m.KillContext()
+	if stopLevel&HardStop == 0 || m.status != StatusLive {
+		return
 	}
+	for c := m.live; c != m; c = c.parent {
+		c.stopLevel |= HardStop
+	}
+	// Not m.KillContext(): the panic unwinds the current context, so m would
+	// be marked as killed and go on running, with limits that no longer
+	// apply.
+	m.live.KillContext()
 }
 
 func (m *runtimeContextManager) Due() bool {
 	return m.stopLevel&SoftStop != 0 || !m.softLimits.Dominates(m.usedResources)
 }
 
+// RuntimeContext returns the current context.  What it returns stands for that
+// context from then on, also when it is not the current one any more.
 func (m *runtimeContextManager) RuntimeContext() RuntimeContext {
-	return m
+	return m.handle
 }
 
 func (m *runtimeContextManager) PushContext(ctx RuntimeContextDef) {
@@ -158,6 +183,7 @@ func (m *runtimeContextManager) PushContext(ctx RuntimeContextDef) {
 	m.parent = &parent
 	*m.lastID++
 	m.id = *m.lastID
+	m.handle = &contextHandle{live: m.live}
 	if ctx.GCPolicy == IsolateGCPolicy || ctx.HardLimits.Millis > 0 || ctx.HardLimits.Cpu > 0 || ctx.HardLimits.Memory > 0 {
 		m.weakRefPool = NewWeakPool()
 		m.gcPolicy = IsolateGCPolicy
@@ -186,17 +212,31 @@ func (m *runtimeContextManager) PopContext() RuntimeContext {
 	if mCopy.status == StatusLive {
 		mCopy.status = StatusDone
 	}
+	mCopy.handle.final = &mCopy
 	// The parent is the current context again before it is charged what the
 	// popped context used, because that charge can terminate the parent.  If
 	// it was charged first, the termination would leave the popped context
 	// in place, and the next pop would remove the wrong one.
 	*m = *m.parent
-	m.RequireCPU(mCopy.usedResources.Cpu)
-	m.RequireMem(mCopy.usedResources.Memory)
+	// All of the charge is recorded before anything can terminate the parent,
+	// so that the parent's own parent is charged for it in turn.
+	if m.trackCpu {
+		m.usedResources.Cpu += mCopy.usedResources.Cpu
+	}
+	if m.trackMem {
+		m.usedResources.Memory += mCopy.usedResources.Memory
+	}
+	if m.stopLevel&HardStop != 0 {
+		// It was stopped while it was not current, see SetStopLevel.
+		m.KillContext()
+	}
+	// The amounts are recorded already: these test the limits.
+	m.RequireCPU(0)
+	m.RequireMem(0)
 	if m.trackTime {
 		m.updateTimeUsed()
 	}
-	return &mCopy
+	return mCopy.handle
 }
 
 func (m *runtimeContextManager) RequireCPU(cpuAmount uint64) {
