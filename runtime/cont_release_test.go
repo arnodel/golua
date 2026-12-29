@@ -10,7 +10,8 @@ import (
 
 // TestGoContReleaseOnSuccess verifies that a GoCont's args, etc, and struct
 // are all released back to their pools and memory accounting is balanced after
-// a successful call.
+// a successful call, with fewer arguments than the function declares, as many,
+// or more.
 func TestGoContReleaseOnSuccess(t *testing.T) {
 	r := New(io.Discard)
 	mt := r.MainThread()
@@ -24,19 +25,20 @@ func TestGoContReleaseOnSuccess(t *testing.T) {
 		}, 2, true),
 	)
 
-	ctx, err := mt.CallContext(RuntimeContextDef{
-		HardLimits: RuntimeResources{Cpu: 10000, Memory: 100000},
-	}, func() error {
-		term := NewTerminationWith(nil, 1, false)
-		return Call(mt, env.Get(StringValue("testfn")), []Value{IntValue(1), IntValue(2), IntValue(3)}, term)
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	mem := ctx.UsedResources().Memory
-	if mem != 0 {
-		t.Errorf("memory accounting not balanced after successful GoCont call: used=%d", mem)
+	args := []Value{IntValue(1), IntValue(2), IntValue(3)}
+	for n := 0; n <= len(args); n++ {
+		ctx, err := mt.CallContext(RuntimeContextDef{
+			HardLimits: RuntimeResources{Cpu: 10000, Memory: 100000},
+		}, func() error {
+			term := NewTerminationWith(nil, 1, false)
+			return Call(mt, env.Get(StringValue("testfn")), args[:n], term)
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if mem := ctx.UsedResources().Memory; mem != 0 {
+			t.Errorf("memory accounting not balanced after successful GoCont call with %d args: used=%d", n, mem)
+		}
 	}
 }
 
