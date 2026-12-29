@@ -285,3 +285,18 @@ func TestValue_AsCallable(t *testing.T) {
 		})
 	}
 }
+
+// The field that keeps Values from being compared with == must not make them
+// bigger, which it would if it came last.
+func TestValueNotComparable(t *testing.T) {
+	type fields struct {
+		scalar uint64
+		iface  interface{}
+	}
+	if reflect.TypeOf(Value{}).Comparable() {
+		t.Error("Values can be compared with ==")
+	}
+	if got, want := reflect.TypeOf(Value{}).Size(), reflect.TypeOf(fields{}).Size(); got != want {
+		t.Errorf("a Value takes %d bytes, want %d", got, want)
+	}
+}

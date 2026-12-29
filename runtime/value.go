@@ -15,7 +15,10 @@ import (
 // string Value in particular carries its bytes or a hash of them there, so
 // two Values made from equal strings are only equal if both were made by
 // StringValue.
+//
+// Values cannot be compared with ==: use Equals, or IsNil to test for nil.
 type Value struct {
+	_      [0]func() // takes no space, makes == a compile error
 	scalar uint64
 	iface  interface{}
 }
@@ -87,9 +90,8 @@ func ifacePtr(iface interface{}) uintptr {
 var float64IfaceType = ifaceType(float64(1))
 var int64IfaceType = ifaceType(int64(1))
 
-// Equals returns true if v is equal to v2.  Provided that v and v2 have been
-// built with the official constructor functions, it is equivalent to but
-// slightly faster than '=='.
+// Equals returns true if v is equal to v2, provided that v and v2 have been
+// built with the official constructor functions.
 func (v Value) Equals(v2 Value) bool {
 	// Different scalars mean different values, except for the floats 0.0 and
 	// -0.0, whose scalars differ only by the sign bit.  This test is kept
@@ -162,12 +164,12 @@ func (v Value) Hash() uintptr {
 
 // IntValue returns a Value holding the given arg.
 func IntValue(n int64) Value {
-	return Value{uint64(n), dummyInt64}
+	return Value{scalar: uint64(n), iface: dummyInt64}
 }
 
 // FloatValue returns a Value holding the given arg.
 func FloatValue(f float64) Value {
-	return Value{*(*uint64)(unsafe.Pointer(&f)), dummyFloat64}
+	return Value{scalar: *(*uint64)(unsafe.Pointer(&f)), iface: dummyFloat64}
 }
 
 // BoolValue returns a Value holding the given arg.
@@ -176,7 +178,7 @@ func BoolValue(b bool) Value {
 	if b {
 		s = 1
 	}
-	return Value{s, dummyBool}
+	return Value{scalar: s, iface: dummyBool}
 }
 
 // The scalar of a string Value holds the string's bytes if it has at most 7,
