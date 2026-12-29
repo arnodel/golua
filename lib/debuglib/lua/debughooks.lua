@@ -29,7 +29,7 @@ do
     --> ~false\t.*#1 must be a thread
 
     print(pcall(debug.sethook, 123))
-    --> ~false\t.*#1 must be a thread
+    --> ~false\t.*2 arguments needed
 
     print(pcall(debug.sethook, co, hook))
     --> ~false\t.*3 arguments needed
@@ -40,4 +40,26 @@ do
     print(pcall(debug.sethook, hook, "cr", "hello"))
     --> ~false\t.*#3 must be an integer
 
+end
+
+-- nil for an optional argument is the same as leaving it out.
+do
+    local function hook() end
+    debug.sethook(hook, "r", nil)
+    print(debug.gethook(nil) == hook)
+    --> =true
+
+    -- Without a hook function, the hook is reset whatever the mask.
+    debug.sethook(nil, "l")
+    print((debug.gethook()))
+    --> =nil
+
+    local co = coroutine.create(hook)
+    debug.sethook(co, hook, "r")
+    debug.sethook(co, nil)
+    print((debug.gethook(co)))
+    --> =nil
+
+    print(pcall(debug.sethook, hook, nil))
+    --> ~^false\t.*#2 must be a string
 end

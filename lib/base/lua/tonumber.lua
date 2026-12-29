@@ -39,3 +39,9 @@ print(tonumber("ff", 15))
 
 print(tonumber("[]", 11))
 --> =nil
+
+-- nil for an optional argument is the same as leaving it out.
+do
+    print(tonumber("10", nil), tonumber(10, nil))
+    --> =10	10
+end

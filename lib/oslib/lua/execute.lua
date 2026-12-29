@@ -33,3 +33,9 @@ print(ok, exitType, code)
 ok, exitType, code = os.execute("nonexistent_command_12345 2>/dev/null")
 print(ok, exitType, code)
 --> =nil	exit	127
+
+-- nil for an optional argument is the same as leaving it out.
+do
+    print(os.execute(nil))
+    --> =true
+end

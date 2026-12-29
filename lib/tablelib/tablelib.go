@@ -54,66 +54,61 @@ func concat(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 	if err != nil {
 		return nil, err
 	}
-	switch nargs := c.NArgs(); {
-	case nargs >= 4:
-		j, err = c.IntArg(3)
-		if err != nil {
-			break
-		}
-		fallthrough
-	case nargs >= 3:
-		i, err = c.IntArg(2)
-		if err != nil {
-			break
-		}
-		fallthrough
-	case nargs >= 2:
+	if c.HasNonNilArg(1) {
 		sep, err = c.StringArg(1)
 		if err != nil {
+			return nil, err
+		}
+	}
+	if c.HasNonNilArg(2) {
+		i, err = c.IntArg(2)
+		if err != nil {
+			return nil, err
+		}
+	}
+	if c.HasNonNilArg(3) {
+		j, err = c.IntArg(3)
+		if err != nil {
+			return nil, err
+		}
+	}
+	if i > j {
+		return c.PushingNext1(t.Runtime, rt.StringValue("")), nil
+	}
+	item, err := rt.Index(t, tblVal, rt.IntValue(i))
+	if err != nil {
+		return nil, err
+	}
+	var sb strings.Builder
+	s, ok := item.ToString()
+	if !ok {
+		return nil, errInvalidConcatValue(item, i)
+	}
+	t.RequireBytes(len(s))
+	sb.WriteString(s)
+	for {
+		// Don't require CPU because rt.Index will do
+		if i == math.MaxInt64 {
 			break
 		}
-		fallthrough
-	default:
-		var item rt.Value
+		i++
 		if i > j {
-			return c.PushingNext1(t.Runtime, rt.StringValue("")), nil
+			break
 		}
+		t.RequireBytes(len(sep))
+		sb.WriteString(sep)
 		item, err = rt.Index(t, tblVal, rt.IntValue(i))
 		if err != nil {
-			break
+			return nil, err
 		}
-		var sb strings.Builder
-		s, ok := item.ToString()
+		s, ok = item.ToString()
 		if !ok {
 			return nil, errInvalidConcatValue(item, i)
 		}
 		t.RequireBytes(len(s))
 		sb.WriteString(s)
-		for {
-			// Don't require CPU because rt.Index will do
-			if i == math.MaxInt64 {
-				break
-			}
-			i++
-			if i > j {
-				break
-			}
-			t.RequireBytes(len(sep))
-			sb.WriteString(sep)
-			item, err = rt.Index(t, tblVal, rt.IntValue(i))
-			if err != nil {
-				return nil, err
-			}
-			s, ok = item.ToString()
-			if !ok {
-				return nil, errInvalidConcatValue(item, i)
-			}
-			t.RequireBytes(len(s))
-			sb.WriteString(s)
-		}
-		return c.PushingNext1(t.Runtime, rt.StringValue(sb.String())), nil
 	}
-	return nil, err
+	return c.PushingNext1(t.Runtime, rt.StringValue(sb.String())), nil
 }
 
 func errInvalidConcatValue(v rt.Value, i int64) error {
@@ -198,7 +193,7 @@ func move(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 		return nil, err
 	}
 	dstVal := srcVal
-	if c.NArgs() >= 5 {
+	if c.HasNonNilArg(4) {
 		_, err = c.TableArg(4)
 		if err != nil {
 			return nil, err
@@ -282,7 +277,7 @@ func remove(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 		return nil, err
 	}
 	pos := tblLen
-	if c.NArgs() >= 2 {
+	if c.HasNonNilArg(1) {
 		pos, err = c.IntArg(1)
 		if err != nil {
 			return nil, err
@@ -392,7 +387,7 @@ func sortf(t *rt.Thread, c *rt.GoCont) (next rt.Cont, resErr error) {
 		return size
 	}
 	var less func(i, j int) bool
-	if c.NArgs() >= 2 && !c.Arg(1).IsNil() {
+	if c.HasNonNilArg(1) {
 		comp := c.Arg(1)
 		term := rt.NewTerminationWith(c, 1, false)
 		less = func(i, j int) bool {
@@ -449,14 +444,13 @@ func unpack(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 		i int64 = 1
 		j int64
 	)
-	nargs := c.NArgs()
-	if nargs >= 2 {
+	if c.HasNonNilArg(1) {
 		i, err = c.IntArg(1)
 		if err != nil {
 			return nil, err
 		}
 	}
-	if nargs >= 3 && !c.Arg(2).IsNil() {
+	if c.HasNonNilArg(2) {
 		j, err = c.IntArg(2)
 	} else {
 		j, err = rt.IntLen(t, tblVal)
@@ -503,7 +497,7 @@ func create(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 
 	// Extract nrec (optional, defaults to 0)
 	nrec := int64(0)
-	if c.NArgs() >= 2 {
+	if c.HasNonNilArg(1) {
 		nrec, err = c.IntArg(1)
 		if err != nil {
 			return nil, err

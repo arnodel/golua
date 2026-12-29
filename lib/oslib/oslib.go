@@ -58,7 +58,7 @@ func date(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 		format string
 		date   rt.Value
 	)
-	if c.NArgs() == 0 {
+	if !c.HasNonNilArg(0) {
 		format = "%c"
 	} else {
 		format, err = c.StringArg(0)
@@ -74,7 +74,7 @@ func date(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 	}
 
 	// Get the time value
-	if c.NArgs() > 1 {
+	if c.HasNonNilArg(1) {
 		var t int64
 		t, err = c.IntArg(1)
 		if err != nil {
@@ -128,10 +128,8 @@ func exit(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 		code  = 0 // 0 for success, 1 for failure
 		close = false
 	)
-	if c.NArgs() > 0 {
-		if !rt.Truth(c.Arg(0)) {
-			code = 1
-		}
+	if c.HasNonNilArg(0) && !rt.Truth(c.Arg(0)) {
+		code = 1
 	}
 	if c.NArgs() > 1 {
 		close = rt.Truth(c.Arg(1))
@@ -146,7 +144,7 @@ func exit(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 
 func execute(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 	// No args = check if shell is available
-	if c.NArgs() == 0 {
+	if !c.HasNonNilArg(0) {
 		var shell string
 		if runtime.GOOS == "windows" {
 			shell = "cmd.exe"
@@ -221,7 +219,7 @@ func execute(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 }
 
 func timef(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
-	if c.NArgs() == 0 {
+	if !c.HasNonNilArg(0) {
 		now := time.Now().Unix()
 		return c.PushingNext1(t.Runtime, rt.IntValue(now)), nil
 	}
@@ -275,8 +273,9 @@ func timef(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 }
 
 func setlocale(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
-	if err := c.Check1Arg(); err != nil {
-		return nil, err
+	if !c.HasNonNilArg(0) {
+		// This asks for the current locale
+		return c.PushingNext1(t.Runtime, rt.StringValue("C")), nil
 	}
 	locale, err := c.StringArg(0)
 	if err != nil {

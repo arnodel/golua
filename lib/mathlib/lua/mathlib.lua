@@ -417,3 +417,12 @@ do
     print(math.ldexp(1.0, 1023) == 2.0^1023, math.ldexp(1.0, 1024))
     --> =true	inf
 end
+
+-- nil for an optional argument is the same as leaving it out.
+do
+    print(math.log(8, nil) == math.log(8), math.atan(1, nil) == math.atan(1))
+    --> =true	true
+
+    print(pcall(math.randomseed, 1, nil))
+    --> =true	1	0
+end

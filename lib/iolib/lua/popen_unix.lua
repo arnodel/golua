@@ -144,3 +144,8 @@ do
     -- TODO: do something with the file
 end
 
+-- nil for an optional argument is the same as leaving it out.
+do
+    print(io.popen("echo hi", nil):read("l"))
+    --> =hi
+end

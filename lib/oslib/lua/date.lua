@@ -9,3 +9,15 @@ local tt = os.date("*t", t)
 
 print(tt.year .. "-" .. tt.month .. "-" .. tt.day)
 --> =2008-1-11
+
+-- nil for an optional argument is the same as leaving it out.
+do
+    print(type(os.date(nil)), type(os.date(nil, 0)), #os.date("!%Y", nil))
+    --> =string	string	4
+
+    print(math.type(os.time(nil)))
+    --> =integer
+
+    print(os.setlocale(nil))
+    --> =C
+end

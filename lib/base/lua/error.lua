@@ -80,3 +80,9 @@ do
     print(pcall(error, "msg", math.maxinteger))
     --> =false	msg
 end
+
+-- nil for an optional argument is the same as leaving it out.
+do
+    print(select(2, pcall(function() error("x", nil) end)) == select(2, pcall(function() error("x") end)))
+    --> =true
+end

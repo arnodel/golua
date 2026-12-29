@@ -91,3 +91,9 @@ do
     --> =dead
     --> ~in function <lua function> \(file luatest:\d+\)
 end
+
+-- nil for an optional argument is the same as leaving it out.
+do
+    print(debug.traceback("x", nil) == debug.traceback("x"))
+    --> =true
+end

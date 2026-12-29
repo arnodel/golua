@@ -218,7 +218,7 @@ func gethook(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 		err    error
 		thread = t
 	)
-	if c.NArgs() > 0 {
+	if c.HasNonNilArg(0) {
 		thread, err = c.ThreadArg(0)
 		if err != nil {
 			return nil, err
@@ -252,36 +252,29 @@ func sethook(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 		count     int64
 	)
 
-	// Special case when resetting hook
-
-	if c.NArgs() == 1 {
-		thread, err = c.ThreadArg(0)
-		if err != nil {
-			return nil, err
+	if c.NArgs() > 0 {
+		if co, ok := c.Arg(0).TryThread(); ok {
+			thread = co
+			argOffset = 1
 		}
 	}
-	if c.NArgs() < 2 {
+
+	// Without a hook function the hook is reset
+
+	if !c.HasNonNilArg(argOffset) {
 		thread.SetupHooks(rt.DebugHooks{})
 		return c.Next(), nil
 	}
 
-	// Get arguments (at least 2)
-
-	thread, err = c.ThreadArg(0)
-	if err != nil {
-		thread = t
-	} else {
-		if err = c.CheckNArgs(3); err != nil {
-			return nil, err
-		}
-		argOffset = 1
+	if err = c.CheckNArgs(argOffset + 2); err != nil {
+		return nil, err
 	}
 	hook = c.Arg(argOffset)
 	mask, err = c.StringArg(argOffset + 1)
 	if err != nil {
 		return nil, err
 	}
-	if c.NArgs() > argOffset+2 {
+	if c.HasNonNilArg(argOffset + 2) {
 		count, err = c.IntArg(argOffset + 2)
 		if err != nil {
 			return nil, err
@@ -335,7 +328,7 @@ func traceback(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 				}
 			}
 		}
-		if nArgs > msgIndex+1 {
+		if c.HasNonNilArg(msgIndex + 1) {
 			var err error
 			level, err = c.IntArg(msgIndex + 1)
 			if err != nil {

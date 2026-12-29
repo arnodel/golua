@@ -36,11 +36,11 @@ func find(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 	if err == nil {
 		ptn, err = c.StringArg(1)
 	}
-	if err == nil && c.NArgs() >= 3 {
+	if err == nil && c.HasNonNilArg(2) {
 		init, err = c.IntArg(2)
-		if err == nil && c.NArgs() >= 4 {
-			plain = rt.Truth(c.Arg(3))
-		}
+	}
+	if err == nil && c.HasNonNilArg(3) {
+		plain = rt.Truth(c.Arg(3))
 	}
 	if err != nil {
 		return nil, err
@@ -93,7 +93,7 @@ func match(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 	if err == nil {
 		ptn, err = c.StringArg(1)
 	}
-	if err == nil && c.NArgs() >= 3 {
+	if err == nil && c.HasNonNilArg(2) {
 		init, err = c.IntArg(2)
 	}
 	if err != nil {
@@ -159,7 +159,7 @@ func gmatch(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 	if err == nil {
 		ptn, err = c.StringArg(1)
 	}
-	if err == nil && c.NArgs() >= 3 {
+	if err == nil && c.HasNonNilArg(2) {
 		init, err = c.IntArg(2)
 	}
 	if err != nil {
@@ -222,7 +222,7 @@ func gsub(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 	if err == nil {
 		ptn, err = c.StringArg(1)
 	}
-	if err == nil && c.NArgs() >= 4 {
+	if err == nil && c.HasNonNilArg(3) {
 		n, err = c.IntArg(3)
 	}
 	if err != nil {

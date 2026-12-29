@@ -11,10 +11,9 @@ func tonumber(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 	if err := c.Check1Arg(); err != nil {
 		return nil, err
 	}
-	nargs := c.NArgs()
 	next := c.Next()
 	n := c.Arg(0)
-	if nargs == 1 {
+	if !c.HasNonNilArg(1) {
 		n, tp := t.ToNumberValue(n)
 		if tp != rt.NaN {
 			t.Push1(next, n)

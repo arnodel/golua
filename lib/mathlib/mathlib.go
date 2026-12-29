@@ -122,7 +122,7 @@ func atan(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 		return nil, err
 	}
 	var x float64 = 1
-	if c.NArgs() >= 2 {
+	if c.HasNonNilArg(1) {
 		x, err = c.FloatArg(1)
 		if err != nil {
 			return nil, err
@@ -239,7 +239,7 @@ func log(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 		return nil, err
 	}
 	y := math.Log(x)
-	if c.NArgs() >= 2 {
+	if c.HasNonNilArg(1) {
 		b, err := c.FloatArg(1)
 		if err != nil {
 			return nil, err
@@ -372,19 +372,15 @@ func randomseed(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 		seed int64
 		err  error
 	)
-	switch c.NArgs() {
-	case 0:
+	if c.NArgs() == 0 {
 		seed = cryptoRandSeed()
-	case 1:
+	} else {
 		seed, err = c.IntArg(0)
 		if err != nil {
 			return nil, err
 		}
-	case 2:
-		seed, err = c.IntArg(0)
-		if err != nil {
-			return nil, err
-		}
+	}
+	if c.HasNonNilArg(1) {
 		seed2, err := c.IntArg(1)
 		if err != nil {
 			return nil, err

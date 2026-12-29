@@ -194,10 +194,10 @@ func searchpath(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 	if err == nil {
 		path, err = c.StringArg(1)
 	}
-	if err == nil && c.NArgs() >= 3 {
+	if err == nil && c.HasNonNilArg(2) {
 		sep, err = c.StringArg(2)
 	}
-	if err == nil && c.NArgs() >= 4 {
+	if err == nil && c.HasNonNilArg(3) {
 		rep, err = c.StringArg(3)
 	}
 	if err != nil {
