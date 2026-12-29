@@ -19,8 +19,8 @@ func stringBinOp(f func(x, y rt.Value) (rt.Value, bool), op string) func(t *rt.T
 			return nil, err
 		}
 		x, y := c.Arg(0), c.Arg(1)
-		nx, kx := rt.ToNumberValue(x)
-		ny, ky := rt.ToNumberValue(y)
+		nx, kx := t.ToNumberValue(x)
+		ny, ky := t.ToNumberValue(y)
 		if kx != rt.NaN && ky != rt.NaN {
 			z, _ := f(nx, ny)
 			return c.PushingNext1(t.Runtime, z), nil
@@ -45,8 +45,8 @@ func stringBinOpErr(f func(x, y rt.Value) (rt.Value, bool, error), op string) fu
 			return nil, err
 		}
 		x, y := c.Arg(0), c.Arg(1)
-		nx, kx := rt.ToNumberValue(x)
-		ny, ky := rt.ToNumberValue(y)
+		nx, kx := t.ToNumberValue(x)
+		ny, ky := t.ToNumberValue(y)
 		if kx != rt.NaN && ky != rt.NaN {
 			z, _, err := f(nx, ny)
 			if err != nil {
@@ -74,7 +74,7 @@ func stringUnOp(f func(x rt.Value) (rt.Value, bool), op string) func(t *rt.Threa
 			return nil, err
 		}
 		x := c.Arg(0)
-		nx, _ := rt.ToNumberValue(x)
+		nx, _ := t.ToNumberValue(x)
 		z, ok := f(nx)
 		if ok {
 			return c.PushingNext1(t.Runtime, z), nil

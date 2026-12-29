@@ -118,3 +118,26 @@ do
     print(runtime.callcontext({kill={memory=5000}}, string.format, "%s %s %s %s %s", s, s, s, s, s))
     --> =killed
 end
+
+-- arithmetic on strings charges CPU for the strings it turns into numbers
+do
+    local s = ("1"):rep(4000)
+    local ops = {
+        function() return s + 1 end,
+        function() return 1 - s end,
+        function() return s // 1 end,
+        function() return -s end,
+    }
+    for _, op in ipairs(ops) do
+        print((runtime.callcontext({kill={cpu=500}}, op)))
+        print((runtime.callcontext({kill={cpu=2000}}, op)))
+    end
+    --> =killed
+    --> =done
+    --> =killed
+    --> =done
+    --> =killed
+    --> =done
+    --> =killed
+    --> =done
+end
