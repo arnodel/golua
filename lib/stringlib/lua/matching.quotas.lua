@@ -203,3 +203,65 @@ do
     print(ctx)
     --> =killed
 end
+
+
+-- Building a pattern is charged CPU for its length, even if there is nothing
+-- to match
+do
+    local ptn = ("a?"):rep(1000)
+    local function gsub(s, ptn)
+        return string.gsub(s, ptn, "")
+    end
+    for _, f in ipairs{string.find, string.match, string.gmatch, gsub} do
+        print((runtime.callcontext({kill={cpu=1500}}, f, "", ptn)))
+        print((runtime.callcontext({kill={cpu=5000}}, f, "", ptn)))
+    end
+    --> =killed
+    --> =done
+    --> =killed
+    --> =done
+    --> =killed
+    --> =done
+    --> =killed
+    --> =done
+end
+
+-- The iterator that gmatch returns is charged memory for the pattern it keeps
+do
+    local ptn = ("a?"):rep(1000)
+    local iterators
+    local function keep(n)
+        iterators = {}
+        for i = 1, n do
+            iterators[i] = string.gmatch("", ptn)
+        end
+    end
+    print((runtime.callcontext({kill={memory=1000000}}, keep, 5)))
+    --> =done
+    print((runtime.callcontext({kill={memory=1000000}}, keep, 50)))
+    --> =killed
+end
+
+-- gsub is charged memory for its pattern while it runs, as its replacement
+-- function can call gsub in turn
+do
+    local ptn = ("a?"):rep(1000)
+    local function nest(n)
+        if n > 0 then
+            string.gsub("a", ptn, function() nest(n - 1) end, 1)
+        end
+    end
+    print((runtime.callcontext({kill={memory=1000000}}, nest, 5)))
+    --> =done
+    print((runtime.callcontext({kill={memory=1000000}}, nest, 50)))
+    --> =killed
+
+    -- It is not charged for it any more when it has returned, or failed
+    print((runtime.callcontext({kill={memory=1000000}}, function()
+        for i = 1, 200 do
+            string.gsub("a", ptn, "")
+            pcall(string.gsub, "a", ptn, error)
+        end
+    end)))
+    --> =done
+end

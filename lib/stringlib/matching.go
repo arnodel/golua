@@ -12,6 +12,17 @@ import (
 	rt "github.com/arnodel/golua/runtime"
 )
 
+// newPattern builds the pattern ptn.  It requires one unit of CPU per byte of
+// it first.  That is what a match requires for each step it takes, and reading
+// a byte of the pattern is at least as much work.
+//
+// It does not require memory for the pattern, which can take 40 bytes per
+// byte of ptn.  A caller that keeps it for longer than a match must do that.
+func newPattern(t *rt.Thread, ptn string) (*pattern.Pattern, error) {
+	t.RequireCPU(uint64(len(ptn)))
+	return pattern.New(ptn)
+}
+
 func find(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 	var (
 		s, ptn string
@@ -53,7 +64,7 @@ func find(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 			t.Push1(next, rt.IntValue(int64(si+i+len(ptn))))
 		}
 	default:
-		pat, err := pattern.New(string(ptn))
+		pat, err := newPattern(t, ptn)
 		if err != nil {
 			return nil, err
 		}
@@ -97,7 +108,7 @@ func match(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 		t.Push1(next, rt.NilValue)
 		return next, nil
 	}
-	pat, ptnErr := pattern.New(string(ptn))
+	pat, ptnErr := newPattern(t, ptn)
 	if ptnErr != nil {
 		return nil, ptnErr
 	}
@@ -154,10 +165,11 @@ func gmatch(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 	if err != nil {
 		return nil, err
 	}
-	pat, ptnErr := pattern.New(string(ptn))
+	pat, ptnErr := newPattern(t, ptn)
 	if ptnErr != nil {
 		return nil, ptnErr
 	}
+	t.RequireSize(pat.Size()) // The iterator keeps it
 	si := luastrings.StringNormPos(s, rt.ClampToInt(init)) - 1
 	if si < 0 {
 		si = 0
@@ -213,10 +225,13 @@ func gsub(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 		return nil, err
 	}
 	repl = c.Arg(2)
-	pat, ptnErr := pattern.New(string(ptn))
+	pat, ptnErr := newPattern(t, ptn)
 	if ptnErr != nil {
 		return nil, ptnErr
 	}
+	// Not for find and match, which call no Lua code: here the replacement
+	// function can call gsub in turn, and each call has a pattern.
+	defer t.ReleaseMem(t.RequireSize(pat.Size()))
 
 	// replF will be the function that does the substitution of the match given
 	// the captures in the match.  It must require the memory for the

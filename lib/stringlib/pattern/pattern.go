@@ -1,6 +1,9 @@
 package pattern
 
-import "errors"
+import (
+	"errors"
+	"unsafe"
+)
 
 // A Pattern is a data structure able to interpret a Lua "pattern" (see e.g.
 // https://www.lua.org/manual/5.3/manual.html#6.4.1).
@@ -15,6 +18,11 @@ type Pattern struct {
 func New(ptn string) (*Pattern, error) {
 	pb := &patternBuilder{ptn: ptn}
 	return pb.getPattern()
+}
+
+// Size returns how many bytes of memory the pattern takes.
+func (p *Pattern) Size() uintptr {
+	return unsafe.Sizeof(*p) + uintptr(cap(p.items))*unsafe.Sizeof(patternItem{})
 }
 
 // A CPUMeter is what a match charges its steps to.  The match charges them
