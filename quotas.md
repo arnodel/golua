@@ -91,6 +91,14 @@ The program is required to terminate before the limit is reached.
 When these restricitions are in place, trying to call a function that perform IO
 access (or runs unsafe) should return an error, but not terminate the program.
 
+Binary chunks, as made by `string.dump`, cannot be loaded in a context that
+requires any compliance flag, which any hard limit implies. `load`, `loadfile`,
+`dofile` and `require` return or raise an error for them, and so does
+`(*Runtime).LoadFromSourceOrCode`. The reason is that running a chunk that was
+not made by golua's compiler can crash the whole program
+([more about this](notes/binary-chunks.md)). A context with only soft limits is
+not protected.
+
 ### Restricting file access
 
 Rather than disabling file IO altogether, a context can be given access to some

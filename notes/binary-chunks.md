@@ -46,6 +46,9 @@ the compiler guarantees adds an invariant.
 
 ## What golua does
 
+Signing is not implemented yet.  Until it is, a restricted context (see below)
+loads no binary chunk at all, not even one that `string.dump` just made.
+
 **Signing.**  `string.dump` signs a chunk with HMAC-SHA256 under the runtime's
 key.  The key is random for each runtime unless the host provides one
 (`rt.WithCodeKey`), which a bytecode cache across runs, or several processes
@@ -98,8 +101,9 @@ There is no analysis of what registers hold.
 ## Work
 
 1. The format version in the dump header, with the test of the opcode tables.
-2. Signing in `string.dump`, `rt.WithCodeKey`, and restricted contexts refusing
-   unsigned chunks.
+2. Restricted contexts refusing all chunks (done), then signing in
+   `string.dump` and `rt.WithCodeKey`, and restricted contexts accepting signed
+   chunks.
 3. The fuzz target for binary chunks: in a restricted context, any input that
    isn't a signed chunk is refused cleanly; the loader and verifier are also
    fuzzed on signed chunks, without running them.
