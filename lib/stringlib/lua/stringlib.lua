@@ -122,8 +122,11 @@ do
     errrep("xx", {})
     --> ~must be an integer
 
-    errrep("xx", -1)
-    --> ~out of range
+    print(string.rep("xx", -1) == "", string.rep("xx", math.mininteger, ",") == "")
+    --> =true	true
+
+    errrep("xx", -1, {})
+    --> ~must be a string
 
     errrep("x", 2, {})
     --> ~must be a string

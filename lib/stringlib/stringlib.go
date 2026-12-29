@@ -177,9 +177,6 @@ func rep(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 		return nil, err
 	}
 	n := rt.ClampToInt(ln)
-	if n < 0 {
-		return nil, errors.New("#2 out of range")
-	}
 	var sep string
 	if c.NArgs() >= 3 {
 		sep, err = c.StringArg(2)
@@ -187,7 +184,7 @@ func rep(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 			return nil, err
 		}
 	}
-	if n == 0 {
+	if n <= 0 {
 		return c.PushingNext1(t.Runtime, rt.StringValue("")), nil
 	}
 	if n == 1 {
