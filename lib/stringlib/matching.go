@@ -224,6 +224,11 @@ func gsub(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 	}
 	if err == nil && c.NArgs() >= 4 {
 		n, err = c.IntArg(3)
+		if err == nil && n < 0 {
+			// A negative count replaces nothing, as in reference Lua.
+			// Only the default, when the argument is absent, means no limit.
+			n = 0
+		}
 	}
 	if err != nil {
 		return nil, err
