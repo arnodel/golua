@@ -572,6 +572,10 @@ func (r *Runtime) CompileAndLoadLuaChunk(name string, source []byte, env Value, 
 // LoadFromSourceOrCode loads the given source, compiling it if it is source
 // code or unmarshaling it if it is dumped code.  It returns the closure that
 // runs the chunk in the given global environment.
+//
+// Dumped code is refused if the current context requires any compliance flag,
+// which any hard limit implies, because running code that golua did not compile
+// can crash the program.
 func (r *Runtime) LoadFromSourceOrCode(name string, source []byte, mode string, env Value, stripComment bool) (*Closure, error) {
 	var (
 		canBeBinary      = strings.IndexByte(mode, 'b') >= 0
@@ -583,6 +587,8 @@ func (r *Runtime) LoadFromSourceOrCode(name string, source []byte, mode string, 
 	}
 
 	switch {
+	case canBeBinary && HasMarshalPrefix(source) && r.RequiredFlags() != 0:
+		return nil, errors.New("attempt to load a binary chunk in a restricted context")
 	case canBeBinary && HasMarshalPrefix(source):
 		buf := bytes.NewBuffer(source)
 		k, used, err := UnmarshalConst(buf, r.LinearUnused(10))
