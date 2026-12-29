@@ -361,3 +361,22 @@ do
     end
     --> =4
 end
+
+-- gsub: a negative count replaces nothing, as in reference Lua.
+-- Only a count that is left out means every match is replaced.
+do
+    print(string.gsub("abc", "%w", "x", -1))
+    --> =abc	0
+    print(string.gsub("abc", "%w", "x", -2))
+    --> =abc	0
+    print(string.gsub("abc", "%w", "x", math.mininteger))
+    --> =abc	0
+    print(string.gsub("abc", "", "-", -1))
+    --> =abc	0
+    print(string.gsub("abc", "%w", "x"))
+    --> =xxx	3
+    print(string.gsub("abc", "%w", "x", 0))
+    --> =abc	0
+    print(string.gsub("abc", "%w", "x", 1))
+    --> =xbc	1
+end
