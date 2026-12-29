@@ -88,7 +88,7 @@ func tostring(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 func loadChunk(t *rt.Thread, args []rt.Value) (chunk []byte, chunkName string, err error) {
 	budget := t.LinearUnused(10)
 	var reader io.Reader
-	if len(args) == 0 {
+	if len(args) == 0 || args[0].IsNil() {
 		chunkName = "stdin"
 		reader = os.Stdin
 	} else {

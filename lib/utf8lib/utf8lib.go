@@ -71,7 +71,7 @@ func codes(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 	if err != nil {
 		return nil, err
 	}
-	if c.NArgs() >= 2 {
+	if c.HasNonNilArg(1) {
 		lax, err = c.BoolArg(1)
 		if err != nil {
 			return nil, err
@@ -108,15 +108,15 @@ func codepoint(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 	}
 	var ii int64 = 1
 	s, err := c.StringArg(0)
-	if err == nil && c.NArgs() >= 2 {
+	if err == nil && c.HasNonNilArg(1) {
 		ii, err = c.IntArg(1)
 	}
 	jj := ii
-	if err == nil && c.NArgs() >= 3 {
+	if err == nil && c.HasNonNilArg(2) {
 		jj, err = c.IntArg(2)
 	}
 	lax := false
-	if err == nil && c.NArgs() >= 4 {
+	if err == nil && c.HasNonNilArg(3) {
 		lax, err = c.BoolArg(3)
 	}
 	if err != nil {
@@ -150,15 +150,15 @@ func lenf(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 	}
 	var ii int64 = 1
 	s, err := c.StringArg(0)
-	if err == nil && c.NArgs() >= 2 {
+	if err == nil && c.HasNonNilArg(1) {
 		ii, err = c.IntArg(1)
 	}
 	var jj int64 = -1
-	if err == nil && c.NArgs() >= 3 {
+	if err == nil && c.HasNonNilArg(2) {
 		jj, err = c.IntArg(2)
 	}
 	var lax = false
-	if err == nil && c.NArgs() >= 4 {
+	if err == nil && c.HasNonNilArg(3) {
 		lax, err = c.BoolArg(3)
 	}
 	if err != nil {
@@ -202,7 +202,7 @@ func offset(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 	if nn < 0 {
 		ii = int64(len(ss) + 1)
 	}
-	if err == nil && c.NArgs() >= 3 {
+	if err == nil && c.HasNonNilArg(2) {
 		ii, err = c.IntArg(2)
 	}
 	if err != nil {

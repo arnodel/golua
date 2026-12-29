@@ -111,7 +111,7 @@ func unpack(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 	if err == nil {
 		pack, err = c.StringArg(1)
 	}
-	if err == nil && c.NArgs() >= 3 {
+	if err == nil && c.HasNonNilArg(2) {
 		n, err = c.IntArg(2)
 	}
 	i := luastrings.StringNormPos(pack, rt.ClampToInt(n)) - 1

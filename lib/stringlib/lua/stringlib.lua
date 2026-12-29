@@ -41,7 +41,7 @@ do
     errbyte("xxx", true)
     --> ~must be an integer
 
-    errbyte("xxx", 1, nil)
+    errbyte("xxx", 1, {})
     --> ~must be an integer
 end
 
@@ -496,4 +496,44 @@ do
 
     print(pcall(string.upper, true))
     --> ~false	.*must be a string
+end
+
+-- nil for an optional argument is the same as leaving it out.
+do
+    print(string.rep("x", 3, nil))
+    --> =xxx
+
+    print(string.sub("abc", 2, nil))
+    --> =bc
+
+    print(string.byte("abc", nil))
+    --> =97
+
+    print(string.byte("abc", 2, nil))
+    --> =98
+
+    print(string.byte("abc", nil, 2))
+    --> =97	98
+
+    print(string.unpack("b", "a", nil))
+    --> =97	2
+
+    print(string.find("a.c", ".", nil))
+    --> =1	1
+
+    print(string.find("a.c", ".", nil, true))
+    --> =2	2
+
+    print(string.match("abc", "%w", nil))
+    --> =a
+
+    print(string.gmatch("abc", "%w", nil)())
+    --> =a
+
+    print(string.gsub("abc", "%w", "x", nil))
+    --> =xxx	3
+
+    -- But not for one that is needed.
+    print(pcall(string.sub, "abc", nil))
+    --> ~^false\t.*#2 must be an integer
 end

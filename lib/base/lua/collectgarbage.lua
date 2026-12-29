@@ -42,3 +42,12 @@ do
     test({})
     --> ~false\t.*must be a string
 end
+
+-- nil for an optional argument is the same as leaving it out.
+do
+    print(pcall(collectgarbage, nil))
+    --> =true
+
+    print(collectgarbage("param", "pause", nil) == collectgarbage("param", "pause"))
+    --> =true
+end

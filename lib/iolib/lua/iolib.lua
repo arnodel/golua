@@ -289,3 +289,18 @@ do
     print(pcall(close, {}))
     --> ~false\t.*#1 must be a file
 end
+
+-- nil for an optional argument is the same as leaving it out.
+do
+    print(io.input(nil) == io.input(), io.output(nil) == io.output())
+    --> =true	true
+
+    local f = io.tmpfile()
+    print(f:setvbuf("full", nil), f:write("hello")==f)
+    --> =true	true
+
+    print(f:seek(nil), f:seek("set", nil), f:seek(nil, 2))
+    --> =5	0	2
+
+    f:close()
+end

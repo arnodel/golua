@@ -126,3 +126,13 @@ end
 
 print(load("???", "", "t"))
 --> ~nil\t.*invalid token
+
+-- nil for an optional argument is the same as leaving it out.
+do
+    loadfile("lua/loadfile.lua.notest", nil)()
+    --> =loadfile
+
+    -- This reads the standard input, which is empty in tests
+    print(type(loadfile(nil)), dofile(nil))
+    --> =function
+end

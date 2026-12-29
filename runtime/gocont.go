@@ -152,6 +152,13 @@ func (c *GoCont) NArgs() int {
 	return c.nArgs
 }
 
+// HasNonNilArg returns true if there is an n-th argument and it isn't nil.  Use
+// it for an optional argument: in Lua passing nil for one is the same as leaving
+// it out.
+func (c *GoCont) HasNonNilArg(n int) bool {
+	return n < c.nArgs && !c.args[n].IsNil()
+}
+
 // Arg returns the n-th arg of the continuation.  It doesn't do any range check!
 func (c *GoCont) Arg(n int) Value {
 	return c.args[n]

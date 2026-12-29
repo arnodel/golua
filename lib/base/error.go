@@ -15,7 +15,7 @@ func errorF(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 	if c.NArgs() > 0 {
 		errObj = c.Arg(0)
 	}
-	if c.NArgs() >= 2 {
+	if c.HasNonNilArg(1) {
 		var argErr error
 		level, argErr = c.IntArg(1)
 		if argErr != nil {

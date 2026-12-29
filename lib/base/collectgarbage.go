@@ -21,7 +21,7 @@ var gcParams = map[string]int64{
 
 func collectgarbage(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 	opt := "collect"
-	if c.NArgs() > 0 {
+	if c.HasNonNilArg(0) {
 		optv, err := c.StringArg(0)
 		if err != nil {
 			return nil, err
@@ -73,7 +73,7 @@ func collectgarbage(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 			return nil, errors.New("invalid parameter name")
 		}
 		prevVal := gcParams[name]
-		if c.NArgs() >= 3 {
+		if c.HasNonNilArg(2) {
 			newVal, err := c.IntArg(2)
 			if err != nil {
 				return nil, err

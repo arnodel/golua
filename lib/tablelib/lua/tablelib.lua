@@ -367,3 +367,39 @@ do
     print(pcall(table.unpack, {}, 1, 1000001))
     --> ~^false\t.*too many values to unpack
 end
+
+-- nil for an optional argument is the same as leaving it out.
+do
+    print(table.concat({1, 2, 3}, nil))
+    --> =123
+
+    print(table.concat({1, 2, 3}, nil, 2))
+    --> =23
+
+    print(table.concat({1, 2, 3}, ",", nil, 2))
+    --> =1,2
+
+    print(table.concat({1, 2, 3}, ",", 2, nil))
+    --> =2,3
+
+    print(table.unpack({1, 2, 3}, nil))
+    --> =1	2	3
+
+    print(table.unpack({1, 2, 3}, nil, 2))
+    --> =1	2
+
+    print(table.remove({1, 2}, nil))
+    --> =2
+
+    print(#table.move({1}, 1, 1, 2, nil))
+    --> =2
+
+    print(#table.create(3, nil))
+    --> =0
+
+    -- table.insert counts its arguments: this inserts nil in position 1.
+    local t = {1, 2}
+    table.insert(t, 1, nil)
+    print(t[1], t[2], t[3])
+    --> =nil	1	2
+end

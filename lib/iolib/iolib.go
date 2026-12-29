@@ -216,7 +216,7 @@ func errFileOrFilename() error {
 
 func input(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 	ioData := getIoData(t.Runtime)
-	if c.NArgs() == 0 {
+	if !c.HasNonNilArg(0) {
 		return c.PushingNext1(t.Runtime, rt.UserDataValue(ioData.defaultInput)), nil
 	}
 	var (
@@ -245,7 +245,7 @@ func input(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 
 func output(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 	ioData := getIoData(t.Runtime)
-	if c.NArgs() == 0 {
+	if !c.HasNonNilArg(0) {
 		return c.PushingNext1(t.Runtime, rt.UserDataValue(ioData.defaultOutput)), nil
 	}
 	var (
@@ -279,7 +279,7 @@ func iolines(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 		f         *File
 		eofAction = closeAtEOF
 	)
-	if c.NArgs() == 0 || c.Arg(0) == rt.NilValue {
+	if !c.HasNonNilArg(0) {
 		f = getIoData(t.Runtime).defaultInputFile()
 		eofAction = doNotCloseAtEOF
 	} else {
@@ -360,7 +360,7 @@ func open(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 		return nil, err
 	}
 	mode := "r"
-	if c.NArgs() >= 2 {
+	if c.HasNonNilArg(1) {
 		mode, err = c.StringArg(1)
 		if err != nil {
 			return nil, err
@@ -385,7 +385,7 @@ func popen(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 	}
 
 	mode := "r"
-	if c.NArgs() >= 2 {
+	if c.HasNonNilArg(1) {
 		mode, err = c.StringArg(1)
 		if err != nil {
 			return nil, err
@@ -557,8 +557,7 @@ func fileseek(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 	}
 	whence := io.SeekCurrent
 	offset := int64(0)
-	nargs := c.NArgs()
-	if nargs >= 2 {
+	if c.HasNonNilArg(1) {
 		whenceName, err := c.StringArg(1)
 		if err != nil {
 			return nil, err
@@ -574,7 +573,7 @@ func fileseek(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 			return nil, errors.New(`#1 must be "cur", "set" or "end"`)
 		}
 	}
-	if nargs >= 3 {
+	if c.HasNonNilArg(2) {
 		offsetI, err := c.IntArg(2)
 		if err != nil {
 			return nil, err
@@ -605,7 +604,7 @@ func filesetvbuf(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 		return nil, err
 	}
 	var size int64
-	if c.NArgs() > 2 {
+	if c.HasNonNilArg(2) {
 		size, err = c.IntArg(2)
 		if err != nil {
 			return nil, err

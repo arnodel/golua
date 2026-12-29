@@ -15,11 +15,11 @@ func loadfile(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 		chunkMode = "bt"
 		chunkEnv  = rt.TableValue(t.GlobalEnv())
 	)
-	switch nargs := c.NArgs(); {
-	case nargs >= 3:
+	if c.NArgs() >= 3 {
+		// Not HasNonNilArg: the environment can be nil
 		chunkEnv = c.Arg(2)
-		fallthrough
-	case nargs >= 2:
+	}
+	if c.HasNonNilArg(1) {
 		mode, err := c.StringArg(1)
 		if err != nil {
 			return nil, err

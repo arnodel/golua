@@ -279,3 +279,21 @@ do
     print(pcall(utf8.offset, "abc", 1, math.maxinteger))
     --> ~false\t.*out of range
 end
+
+-- nil for an optional argument is the same as leaving it out.
+do
+    print(utf8.len("abc", nil), utf8.len("abc", 2, nil), utf8.len("abc", nil, 2))
+    --> =3	2	2
+
+    print(utf8.codepoint("abc", nil))
+    --> =97
+
+    print(utf8.codepoint("abc", 2, nil))
+    --> =98
+
+    print(utf8.codepoint("abc", nil, 2))
+    --> =97	98
+
+    print((utf8.offset("abc", 1, nil)), (utf8.offset("abc", -1, nil)))
+    --> =1	3
+end

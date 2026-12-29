@@ -18,3 +18,9 @@ print((package.searchpath("foo", "./?.lua")))
 
 print((package.searchpath("testlib.foo", "./?.lua")))
 --> =./testlib/foo.lua
+
+-- nil for an optional argument is the same as leaving it out.
+do
+    print(package.searchpath("testlib.foo", "./?.lua", nil, nil))
+    --> =./testlib/foo.lua
+end

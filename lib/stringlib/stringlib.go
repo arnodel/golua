@@ -85,7 +85,7 @@ func bytef(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 		return nil, err
 	}
 	i, j := 1, 1
-	if c.NArgs() >= 2 {
+	if c.HasNonNilArg(1) {
 		ii, err := c.IntArg(1)
 		if err != nil {
 			return nil, err
@@ -93,7 +93,7 @@ func bytef(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 		i = luastrings.StringNormPos(s, rt.ClampToInt(ii))
 		j = i
 	}
-	if c.NArgs() >= 3 {
+	if c.HasNonNilArg(2) {
 		jj, err := c.IntArg(2)
 		if err != nil {
 			return nil, err
@@ -181,7 +181,7 @@ func rep(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 		return nil, errors.New("#2 out of range")
 	}
 	var sep string
-	if c.NArgs() >= 3 {
+	if c.HasNonNilArg(2) {
 		sep, err = c.StringArg(2)
 		if err != nil {
 			return nil, err
@@ -270,7 +270,7 @@ func sub(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 	}
 	i := luastrings.StringNormPos(s, rt.ClampToInt(ii))
 	j := len(s)
-	if c.NArgs() >= 3 {
+	if c.HasNonNilArg(2) {
 		jj, err := c.IntArg(2)
 		if err != nil {
 			return nil, err
