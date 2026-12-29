@@ -209,8 +209,10 @@ func killnow(t *rt.Thread, c *rt.GoCont) (next rt.Cont, err error) {
 	if err != nil {
 		return nil, err
 	}
+	// This does not return if ctx is the current context or one that it runs
+	// in.  Otherwise ctx has finished, and there is nothing to stop.
 	ctx.SetStopLevel(rt.HardStop)
-	return nil, nil
+	return c.Next(), nil
 }
 
 func stopnow(t *rt.Thread, c *rt.GoCont) (next rt.Cont, err error) {
