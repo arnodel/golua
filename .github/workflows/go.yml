@@ -72,7 +72,9 @@ jobs:
     strategy:
       matrix:
         os:
-          - macOS-latest
+          # Disabled for now (December 2026): the macOS runners stall, and the
+          # job times out without running the tests.
+          # - macOS-latest
           - windows-latest
 
     steps:
