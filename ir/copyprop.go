@@ -257,7 +257,7 @@ func availableCopies(a *analysis) copies {
 	}
 	n := len(cs.pairs)
 	g := a.g
-	cs.in = make([]RegSet, len(g.Blocks))
+	cs.in = newRegSets(len(g.Blocks), n)
 	if n == 0 || len(g.Blocks) == 1 {
 		return cs // nothing is available at the start of the first block
 	}
@@ -265,12 +265,10 @@ func availableCopies(a *analysis) copies {
 	// What each block does to the copies it is entered with.  Going backwards,
 	// a copy counts if neither register is written after it, and a register
 	// written many times is dealt with once.
-	gen := make([]RegSet, len(g.Blocks))
-	kill := make([]RegSet, len(g.Blocks))
+	gen, kill := newRegSets(len(g.Blocks), n), newRegSets(len(g.Blocks), n)
 	var writes []Register
 	writtenIn := make([]int, len(regs)) // 1 + the last block found to write the register
 	for b, blk := range g.Blocks {
-		gen[b], kill[b] = NewRegSet(n), NewRegSet(n)
 		written := func(r Register) bool { return writtenIn[r] == b+1 } // after the current instruction
 		for i := blk.End - 1; i >= blk.Start; i-- {
 			instr := a.instrs[i]
@@ -301,7 +299,6 @@ func availableCopies(a *analysis) copies {
 		all.Add(Register(p))
 	}
 	for b := range cs.in {
-		cs.in[b] = NewRegSet(n)
 		if b != 0 && g.Reachable(b) {
 			copy(cs.in[b], all)
 		}

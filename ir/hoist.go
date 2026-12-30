@@ -48,6 +48,9 @@ const (
 // front of it, chooseLoads picks a loop for each load, placeLoads turns the
 // choices into edits to the code, which are then applied.
 func HoistConstants(c Code) Code {
+	if !jumpsBack(c.Instructions) {
+		return c // no loops
+	}
 	a := analyse(c)
 	a.g.FindLoops()
 	if len(a.g.Loops) == 0 {
@@ -59,6 +62,19 @@ func HoistConstants(c Code) Code {
 		return c
 	}
 	return placeLoads(a, plans, choices).Apply(c)
+}
+
+// jumpsBack reports whether some instruction jumps to a label before it.
+func jumpsBack(instrs []Instruction) bool {
+	declared := map[Label]bool{}
+	for _, instr := range instrs {
+		if l, ok := instr.(DeclareLabel); ok {
+			declared[l.Label] = true
+		} else if lbl, jumps, _ := controlFlow(instr); jumps && declared[lbl] {
+			return true
+		}
+	}
+	return false
 }
 
 // A hoistPlan says how the loads for a loop get in front of it: on the edges
