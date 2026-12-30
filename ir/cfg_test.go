@@ -142,15 +142,6 @@ b2 2-5 ->[] idom 0
 
 func TestLiveness(t *testing.T) {
 	add := func(dst, l, r Register) Instruction { return Combine{Op: ops.OpAdd, Dst: dst, Lsrc: l, Rsrc: r} }
-	regSet := func(s RegSet, n int) []Register {
-		var out []Register
-		for r := Register(0); r < Register(n); r++ {
-			if s.Has(r) {
-				out = append(out, r)
-			}
-		}
-		return out
-	}
 
 	// x = 0; while c do x = x + y end; return x, with c, x, y in r0, r1, r2.
 	instrs := []Instruction{
@@ -160,13 +151,13 @@ func TestLiveness(t *testing.T) {
 		ret(1),
 	}
 	g := fullGraph(instrs)
-	in, out := g.Liveness(instrs, make([]RegData, 3))
+	live := g.Liveness(instrs, make([]RegData, 3))
 	for b, want := range [][]Register{{0, 2}, {0, 1, 2}, {0, 1, 2}, {1}} {
-		if got := regSet(in[b], 3); !slices.Equal(got, want) {
+		if got := slices.Sorted(live.In(b)); !slices.Equal(got, want) {
 			t.Errorf("live into b%d: %v, want %v", b, got, want)
 		}
 	}
-	if got := regSet(out[3], 3); len(got) != 0 {
+	if got := slices.Sorted(live.Out(3)); len(got) != 0 {
 		t.Errorf("live out of the last block: %v", got)
 	}
 
@@ -175,8 +166,8 @@ func TestLiveness(t *testing.T) {
 	cells := []RegData{{}, {IsCell: true}}
 	instrs = []Instruction{set(1), ClearReg{Dst: 1}, set(1), ret(1)}
 	g = NewGraph(instrs)
-	in, _ = g.Liveness(instrs, cells)
-	if got := regSet(in[0], 2); !slices.Equal(got, []Register{1}) {
+	live = g.Liveness(instrs, cells)
+	if got := slices.Sorted(live.In(0)); !slices.Equal(got, []Register{1}) {
 		t.Errorf("cell: live into b0: %v, want [r1]", got)
 	}
 }
@@ -193,8 +184,7 @@ func TestGraphRandom(t *testing.T) {
 	for iter := 0; iter < 2000; iter++ {
 		instrs := randomCode(rnd, nregs)
 		g := fullGraph(instrs)
-		in, _ := g.Liveness(instrs, regs)
-		checkGraph(t, instrs, g, in, regs)
+		checkGraph(t, instrs, g, g.Liveness(instrs, regs), regs)
 		for _, l := range g.Loops {
 			loops++
 			if l.Parent >= 0 {
@@ -244,7 +234,7 @@ func randomCode(rnd *rand.Rand, nregs int) []Instruction {
 	return instrs
 }
 
-func checkGraph(t *testing.T, instrs []Instruction, g *Graph, liveIn []RegSet, regs []RegData) {
+func checkGraph(t *testing.T, instrs []Instruction, g *Graph, live *Liveness, regs []RegData) {
 	t.Helper()
 	labelAt := map[Label]int{}
 	for i, instr := range instrs {
@@ -487,8 +477,9 @@ func checkGraph(t *testing.T, instrs []Instruction, g *Graph, liveIn []RegSet, r
 		if blk.End == blk.Start {
 			continue
 		}
+		liveIn := slices.Collect(live.In(b))
 		for r := range regs {
-			if want := liveBefore(blk.Start, Register(r)); liveIn[b].Has(Register(r)) != want {
+			if want := liveBefore(blk.Start, Register(r)); slices.Contains(liveIn, Register(r)) != want {
 				t.Errorf("b%d: r%d live in %v, want %v", b, r, !want, want)
 			}
 		}

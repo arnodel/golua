@@ -43,15 +43,15 @@ import (
 // step with the code: a long table constructor has several registers for each
 // entry (see TestLifetimesWork).
 func computeLifetimes(c ir.Code) (_ ir.Code, looks int) {
-	instrs := make([]ir.Instruction, 0, len(c.Instructions))
-	lines := make([]int, 0, len(c.Lines))
-	for i, instr := range c.Instructions {
-		switch instr.(type) {
-		case ir.TakeRegister, ir.ReleaseRegister:
-			continue
+	instrs, lines := c.Instructions, c.Lines
+	if slices.ContainsFunc(instrs, isLifetimeMarker) {
+		instrs, lines = nil, nil
+		for i, instr := range c.Instructions {
+			if !isLifetimeMarker(instr) {
+				instrs = append(instrs, instr)
+				lines = append(lines, c.Lines[i])
+			}
 		}
-		instrs = append(instrs, instr)
-		lines = append(lines, c.Lines[i])
 	}
 
 	// first and last are positions: 2i for a read by instruction i, 2i+1
@@ -87,12 +87,12 @@ func computeLifetimes(c ir.Code) (_ ir.Code, looks int) {
 		}
 	}
 	g := ir.NewGraph(instrs)
-	liveIn, liveOut := g.Liveness(instrs, c.Registers)
+	live := g.Liveness(instrs, c.Registers)
 	for b, blk := range g.Blocks {
-		for r := range liveIn[b].All() {
+		for r := range live.In(b) {
 			at(r, 2*blk.Start)
 		}
-		for r := range liveOut[b].All() {
+		for r := range live.Out(b) {
 			at(r, 2*blk.End-1)
 		}
 	}
@@ -113,8 +113,9 @@ func computeLifetimes(c ir.Code) (_ ir.Code, looks int) {
 	toTake := sortByPos(used, first, 2*len(instrs))
 	toRelease := sortByPos(used, last, 2*len(instrs))
 
-	out := make([]ir.Instruction, 0, len(instrs)+2*n)
-	outLines := make([]int, 0, len(instrs)+2*n)
+	size := len(instrs) + len(toTake) + len(toRelease)
+	out := make([]ir.Instruction, 0, size)
+	outLines := make([]int, 0, size)
 	emit := func(instr ir.Instruction, line int) {
 		out = append(out, instr)
 		outLines = append(outLines, line)
@@ -138,15 +139,23 @@ func computeLifetimes(c ir.Code) (_ ir.Code, looks int) {
 		emit(instr, lines[i])
 		releases(2*i + 1) // written for the last time, or live out
 	}
-	c.Instructions = slices.Clip(out)
-	c.Lines = slices.Clip(outLines)
+	c.Instructions = out
+	c.Lines = outLines
 	return c, looks
+}
+
+func isLifetimeMarker(instr ir.Instruction) bool {
+	switch instr.(type) {
+	case ir.TakeRegister, ir.ReleaseRegister:
+		return true
+	}
+	return false
 }
 
 // sortByPos returns regs in the order of their positions pos, which are below
 // end.  Registers at the same position stay in the order they are in.
 func sortByPos(regs []ir.Register, pos []int, end int) []ir.Register {
-	next := make([]int, end+1) // where the next register at each position goes
+	next := make([]int32, end+1) // where the next register at each position goes
 	for _, r := range regs {
 		next[pos[r]+1]++
 	}

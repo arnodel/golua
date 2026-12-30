@@ -145,7 +145,17 @@ func (g *Graph) Dominates(a, b int) bool {
 }
 
 func (g *Graph) cutBlocks(instrs []Instruction) {
-	g.labels = map[Label]int{}
+	// At most one block starts at each label, and one after each jump.
+	labels, cuts := 0, 1
+	for _, instr := range instrs {
+		if isLabel(instr) {
+			labels++
+		} else if _, jumps, next := controlFlow(instr); jumps || !next {
+			cuts++
+		}
+	}
+	g.labels = make(map[Label]int, labels)
+	g.Blocks = make([]Block, 0, labels+cuts)
 	start := 0
 	cut := func(end int) {
 		if end > start {
@@ -178,21 +188,34 @@ func (g *Graph) cutBlocks(instrs []Instruction) {
 		}
 		return b
 	}
+	// A block has at most two successors, so all of them fit in one slice, and
+	// so do all the predecessors.
+	edges := make([]int, 0, 4*len(g.Blocks))
+	npreds := make([]int, len(g.Blocks))
 	for b := range g.Blocks {
 		blk := &g.Blocks[b]
+		first := len(edges)
 		fallsThrough := true
 		if blk.End > blk.Start {
 			lbl, jumps, next := controlFlow(instrs[blk.End-1])
 			if jumps {
-				blk.Succs = []int{target(lbl)}
+				edges = append(edges, target(lbl))
 			}
 			fallsThrough = next
 		}
-		if fallsThrough && b+1 < len(g.Blocks) {
-			blk.Succs = append(blk.Succs, b+1)
+		if fallsThrough && b+1 < len(g.Blocks) && !slices.Contains(edges[first:], b+1) {
+			edges = append(edges, b+1)
 		}
+		blk.Succs = edges[first:len(edges):len(edges)]
 		slices.Sort(blk.Succs)
-		blk.Succs = slices.Compact(blk.Succs)
+		for _, s := range blk.Succs {
+			npreds[s]++
+		}
+	}
+	for b, n := range npreds {
+		first := len(edges)
+		edges = edges[:first+n]
+		g.Blocks[b].Preds = edges[first:first:len(edges)]
 	}
 	for b, blk := range g.Blocks {
 		for _, s := range blk.Succs {
@@ -444,6 +467,17 @@ func NewRegSet(n int) RegSet {
 	return make(RegSet, (n+63)/64)
 }
 
+// newRegSets returns count empty sets for registers below n.
+func newRegSets(count, n int) []RegSet {
+	size := (n + 63) / 64
+	words := make([]uint64, count*size)
+	sets := make([]RegSet, count)
+	for i := range sets {
+		sets[i] = words[i*size : (i+1)*size : (i+1)*size]
+	}
+	return sets
+}
+
 // Has reports whether r is in the set.
 func (s RegSet) Has(r Register) bool {
 	return s[r/64]&(1<<(r%64)) != 0
@@ -481,64 +515,111 @@ func (s RegSet) All() iter.Seq[Register] {
 	}
 }
 
-// Liveness says, for each block of g, which registers are live when it
-// starts (LiveIn) and when it ends (LiveOut): their value may still be read.
+// Liveness says which registers are live when each block of a graph starts and
+// when it ends: their value may still be read.
+type Liveness struct {
+	// regs are the registers live at the start of some block.  Most registers
+	// are temporaries, written and read in one block and never live between
+	// blocks, so sets of all the registers would be mostly empty: a function
+	// with thousands of blocks has thousands of registers too.
+	regs    []Register
+	in, out []RegSet // by block; the elements are positions in regs
+}
+
+// In goes through the registers that are live when block b starts.
+func (l *Liveness) In(b int) iter.Seq[Register] { return l.all(l.in[b]) }
+
+// Out goes through the registers that are live when block b ends.
+func (l *Liveness) Out(b int) iter.Seq[Register] { return l.all(l.out[b]) }
+
+func (l *Liveness) all(s RegSet) iter.Seq[Register] {
+	return func(yield func(Register) bool) {
+		for k := range s.All() {
+			if !yield(l.regs[k]) {
+				return
+			}
+		}
+	}
+}
+
+// Liveness works out the liveness of regs in g, the graph of instrs.
 //
 // A cell register holds a reference to its cell, and writing it stores into
 // the cell, so for a cell a write needs the register as a read does.  Only
 // ClearReg or NewBox, which puts a fresh cell in the register, ends what it
 // held.
-func (g *Graph) Liveness(instrs []Instruction, regs []RegData) (liveIn, liveOut []RegSet) {
-	n := len(regs)
-	use := make([]RegSet, len(g.Blocks))
-	def := make([]RegSet, len(g.Blocks))
+func (g *Graph) Liveness(instrs []Instruction, regs []RegData) *Liveness {
+	// scan calls needs with each register that block b needs from before it,
+	// maybe more than once, and sets with each register it sets.
 	var reads, writes []Register
-	for b, blk := range g.Blocks {
-		use[b], def[b] = NewRegSet(n), NewRegSet(n)
-		for _, instr := range instrs[blk.Start:blk.End] {
+	setIn := make([]int, len(regs)) // 1 + the last block found to set the register
+	scan := func(b int, needs, sets func(Register)) {
+		need := func(r Register) {
+			if setIn[r] != b+1 {
+				needs(r)
+			}
+		}
+		for _, instr := range instrs[g.Blocks[b].Start:g.Blocks[b].End] {
 			reads, writes = instr.AppendReads(reads[:0]), instr.AppendWrites(writes[:0])
 			for _, r := range reads {
-				if !def[b].Has(r) {
-					use[b].Add(r)
-				}
+				need(r)
 			}
 			_, clear := instr.(ClearReg)
 			_, newBox := instr.(NewBox)
 			for _, r := range writes {
 				if regs[r].IsCell && !clear && !newBox {
-					if !def[b].Has(r) {
-						use[b].Add(r)
-					}
+					need(r)
 				} else {
-					def[b].Add(r)
+					setIn[r] = b + 1
+					sets(r)
 				}
 			}
 		}
 	}
-	liveIn = make([]RegSet, len(g.Blocks))
-	liveOut = make([]RegSet, len(g.Blocks))
+
+	// A register that no block needs from before it is not live between blocks.
+	l := &Liveness{}
+	number := make([]int, len(regs)) // 1 + the position of the register in l.regs, or 0
 	for b := range g.Blocks {
-		liveIn[b], liveOut[b] = NewRegSet(n), NewRegSet(n)
+		scan(b, func(r Register) {
+			if number[r] == 0 {
+				l.regs = append(l.regs, r)
+				number[r] = len(l.regs)
+			}
+		}, func(Register) {})
 	}
+	clear(setIn)
+
+	use, def := newRegSets(len(g.Blocks), len(l.regs)), newRegSets(len(g.Blocks), len(l.regs))
+	for b := range g.Blocks {
+		scan(b, func(r Register) {
+			use[b].Add(Register(number[r] - 1))
+		}, func(r Register) {
+			if number[r] > 0 {
+				def[b].Add(Register(number[r] - 1))
+			}
+		})
+	}
+	l.in, l.out = newRegSets(len(g.Blocks), len(l.regs)), newRegSets(len(g.Blocks), len(l.regs))
 	// Backwards: a block's live-out is what its successors need, its live-in
 	// what it reads before writing, plus its live-out less what it writes.
 	for changed := true; changed; {
 		changed = false
 		for b := len(g.Blocks) - 1; b >= 0; b-- {
-			out := liveOut[b]
+			out := l.out[b]
 			for _, s := range g.Blocks[b].Succs {
-				for i, w := range liveIn[s] {
+				for i, w := range l.in[s] {
 					out[i] |= w
 				}
 			}
-			for i := range liveIn[b] {
+			for i := range l.in[b] {
 				w := use[b][i] | out[i]&^def[b][i]
-				if w != liveIn[b][i] {
-					liveIn[b][i] = w
+				if w != l.in[b][i] {
+					l.in[b][i] = w
 					changed = true
 				}
 			}
 		}
 	}
-	return liveIn, liveOut
+	return l
 }

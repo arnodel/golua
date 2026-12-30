@@ -198,10 +198,7 @@ func changedAfterSeen(c *Code) []bool {
 		return changed
 	}
 	g := NewGraph(instrs)
-	in := make([]RegSet, len(g.Blocks))
-	for b := range in {
-		in[b] = NewRegSet(n)
-	}
+	in := newRegSets(len(g.Blocks), n)
 	for _, r := range c.UpvalueDests {
 		in[0].Add(Register(number[r]))
 	}
