@@ -227,3 +227,36 @@ do
     --> =start+x+y-y-x
     -- x is closed after y, showing that g() wasn't a tail-call.
 end
+
+-- A copy of a local keeps its value when the local, or the copy, is assigned to
+-- afterwards.  The compiler reads the local instead of its copy where it can, and
+-- a branch in between makes it work that out from one block of code to the next.
+do
+    local function setlocal(x, cond)
+        local copy = x
+        x = "changed"
+        if cond then print("branch") end
+        return copy, x
+    end
+    print(setlocal("x", true))
+    --> =branch
+    --> =x	changed
+
+    local function setcopy(x, cond)
+        local copy = x
+        copy = "changed"
+        if cond then print("branch") end
+        return copy, x
+    end
+    print(setcopy("x", true))
+    --> =branch
+    --> =changed	x
+
+    local function nobranch(x)
+        local copy = x
+        copy = copy .. "!"
+        return copy, x
+    end
+    print(nobranch("x"))
+    --> =x!	x
+end
