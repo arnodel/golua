@@ -2,7 +2,7 @@ package ir
 
 import "slices"
 
-// markFixed returns consts with IsFixed set on each register whose value is
+// markFixed returns consts with IsFixed set on each cell register whose value is
 // fixed by the time anything can see it: no write to the register can come
 // after its value is seen, unless a clear comes in between.  Reading such a
 // register later reads the same value as reading it earlier, so a pass may
@@ -10,8 +10,8 @@ import "slices"
 // starts a new cell, or drops a value no longer needed), so a read must not
 // be moved past a clear.
 //
-// For a plain register, what sees it is its function's instructions that
-// read it.  So in
+// In the function that makes the cell, what sees its value is the instructions
+// that read it.  So in
 //
 //	r1 <- nil; r1 <- K1; push r2, r1
 //
@@ -83,7 +83,7 @@ func markFixed(consts []Constant) []Constant {
 		}
 		return parent[i]
 	}
-	changes := map[*Code]RegSet{}
+	changes := map[*Code][]bool{}
 	for _, k := range consts {
 		c, ok := k.(*Code)
 		if !ok {
@@ -105,7 +105,7 @@ func markFixed(consts []Constant) []Constant {
 	}
 	changedCell := map[int]bool{}
 	for x := range ids {
-		if changes[x.code].Has(x.r) {
+		if changes[x.code][x.r] {
 			changedCell[find(id(x))] = true
 		}
 	}
@@ -117,10 +117,18 @@ func markFixed(consts []Constant) []Constant {
 			out[i] = k
 			continue
 		}
+		changed := changes[c]
+		if changed == nil {
+			out[i] = c
+			continue
+		}
 		oc := *c
 		oc.Registers = slices.Clone(c.Registers)
 		for r := range oc.Registers {
-			fixed := !changes[c].Has(Register(r))
+			if !oc.Registers[r].IsCell {
+				continue
+			}
+			fixed := !changed[r]
 			if i, linked := ids[reg{c, Register(r)}]; linked && changedCell[find(i)] {
 				fixed = false
 			}
@@ -131,23 +139,43 @@ func markFixed(consts []Constant) []Constant {
 	return out
 }
 
-// changedAfterSeen returns the registers of c that some instruction of c
-// writes after their value can be seen (see markFixed).  It is a forward
-// dataflow over the control-flow graph: the state is the set of registers
-// whose value may have been seen since they were last cleared, and a write
-// to one of them is a change.  Upvalues are seen from the start.
-func changedAfterSeen(c *Code) RegSet {
-	n := len(c.Registers)
-	changed := NewRegSet(n)
+// changedAfterSeen says which cell registers of c some instruction of c writes
+// after their value can be seen (see markFixed).  It returns nil if c has no
+// cells.  It is a forward dataflow over the control-flow graph: the state is
+// the set of cells whose value may have been seen since they were last
+// cleared, and a write to one of them is a change.  Upvalues are seen from the
+// start.
+func changedAfterSeen(c *Code) []bool {
+	// The cells are numbered, so that the sets are only as big as they need to
+	// be: there is one for each block, and most registers are not cells.
+	n := 0
+	number := make([]int, len(c.Registers))
+	for r, data := range c.Registers {
+		number[r] = -1
+		if data.IsCell {
+			number[r] = n
+			n++
+		}
+	}
+	if n == 0 {
+		return nil
+	}
+	changed := make([]bool, len(c.Registers))
 	instrs := c.Instructions
+	var operands []Register
 	step := func(seen RegSet, instr Instruction) {
 		if cl, ok := instr.(ClearReg); ok {
-			seen.Remove(cl.Dst)
+			if k := number[cl.Dst]; k >= 0 {
+				seen.Remove(Register(k))
+			}
 			return
 		}
 		see := func() {
-			for _, r := range instr.Reads() {
-				seen.Add(r)
+			operands = instr.AppendReads(operands[:0])
+			for _, r := range operands {
+				if k := number[r]; k >= 0 {
+					seen.Add(Register(k))
+				}
 			}
 		}
 		// An instruction reads its operands before it writes, except that a
@@ -156,9 +184,10 @@ func changedAfterSeen(c *Code) RegSet {
 		if !closure {
 			see()
 		}
-		for _, w := range instr.Writes() {
-			if seen.Has(w) {
-				changed.Add(w)
+		operands = instr.AppendWrites(operands[:0])
+		for _, w := range operands {
+			if k := number[w]; k >= 0 && seen.Has(Register(k)) {
+				changed[w] = true
 			}
 		}
 		if closure {
@@ -174,7 +203,7 @@ func changedAfterSeen(c *Code) RegSet {
 		in[b] = NewRegSet(n)
 	}
 	for _, r := range c.UpvalueDests {
-		in[0].Add(r)
+		in[0].Add(Register(number[r]))
 	}
 	seen := NewRegSet(n)
 	for again := true; again; {

@@ -252,7 +252,7 @@ func TestForLoopVariable(t *testing.T) {
 // A write looks at the copies of the register written, not at all the valid
 // ones: they pile up in a long block.
 func TestValidCopies(t *testing.T) {
-	v := newValidCopies()
+	v := &validCopies{}
 	for r := Register(2); r < 1000; r++ {
 		v.add(Transform{Op: ops.OpId, Dst: r, Src: 0})
 	}
@@ -286,6 +286,7 @@ func TestAvailableCopiesWork(t *testing.T) {
 	for r := Register(1); r <= n; r++ {
 		instrs = append(instrs, move(r, 0), LoadConst{Dst: 0})
 	}
+	instrs = append(instrs, DeclareLabel{Label: 1}) // nothing is available in a function of one block
 	cs := availableCopies(analyse(testCode(1, n, nil, instrs...)))
 	if len(cs.pairs) != n || cs.looks != 2*n {
 		t.Errorf("looked at %d pairs for %d copies, want %d for %d", cs.looks, len(cs.pairs), 2*n, n)

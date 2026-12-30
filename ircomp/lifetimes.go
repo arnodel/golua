@@ -68,8 +68,10 @@ func computeLifetimes(c ir.Code) (_ ir.Code, looks int) {
 		first[r] = min(first[r], pos)
 		last[r] = max(last[r], pos)
 	}
+	var reads, writes []ir.Register
 	for i, instr := range instrs {
-		for _, r := range instr.Reads() {
+		reads, writes = instr.AppendReads(reads[:0]), instr.AppendWrites(writes[:0])
+		for _, r := range reads {
 			at(r, 2*i)
 		}
 		if m, ok := instr.(ir.MkClosure); ok {
@@ -80,7 +82,7 @@ func computeLifetimes(c ir.Code) (_ ir.Code, looks int) {
 				at(r, 2*i+1)
 			}
 		}
-		for _, r := range instr.Writes() {
+		for _, r := range writes {
 			at(r, 2*i+1)
 		}
 	}

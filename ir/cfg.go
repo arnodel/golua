@@ -492,17 +492,19 @@ func (g *Graph) Liveness(instrs []Instruction, regs []RegData) (liveIn, liveOut 
 	n := len(regs)
 	use := make([]RegSet, len(g.Blocks))
 	def := make([]RegSet, len(g.Blocks))
+	var reads, writes []Register
 	for b, blk := range g.Blocks {
 		use[b], def[b] = NewRegSet(n), NewRegSet(n)
 		for _, instr := range instrs[blk.Start:blk.End] {
-			for _, r := range instr.Reads() {
+			reads, writes = instr.AppendReads(reads[:0]), instr.AppendWrites(writes[:0])
+			for _, r := range reads {
 				if !def[b].Has(r) {
 					use[b].Add(r)
 				}
 			}
 			_, clear := instr.(ClearReg)
 			_, newBox := instr.(NewBox)
-			for _, r := range instr.Writes() {
+			for _, r := range writes {
 				if regs[r].IsCell && !clear && !newBox {
 					if !def[b].Has(r) {
 						use[b].Add(r)

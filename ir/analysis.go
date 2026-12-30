@@ -24,8 +24,10 @@ func analyse(c Code) *analysis {
 			a.blockOf[i] = b
 		}
 	}
+	var writes []Register
 	for _, instr := range a.instrs {
-		for _, r := range instr.Writes() {
+		writes = instr.AppendWrites(writes[:0])
+		for _, r := range writes {
 			a.writes[r]++
 		}
 	}

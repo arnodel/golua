@@ -74,7 +74,7 @@ func (kc *ConstantCompiler) ProcessCode(c ir.Code) {
 			regAllocator.takeRegister(r)
 		}
 	}
-	ic := instrCompiler{
+	ic := &instrCompiler{
 		ConstantCompiler: kc,
 		regAllocator:     regAllocator,
 	}
