@@ -304,3 +304,38 @@ do
 
     f:close()
 end
+
+-- An iterator over the lines of a file keeps the file open, even if nothing else
+-- refers to it.
+do
+    local name = os.tmpname()
+    local f = io.open(name, "w")
+    f:write("a\nb\nc\n")
+    f:close()
+    f = nil
+
+    local function readlines(iter)
+        local t = {}
+        for line in iter do
+            t[#t + 1] = line
+            collectgarbage()
+        end
+        return table.concat(t, ",")
+    end
+
+    print(pcall(readlines, io.open(name):lines()))
+    --> =true	a,b,c
+
+    print(pcall(readlines, io.lines(name)))
+    --> =true	a,b,c
+
+    -- The default input, when it is replaced while its lines are read
+    local stdin = io.input()
+    io.input(name)
+    local iter = io.lines()
+    io.input(stdin)
+    print(pcall(readlines, iter))
+    --> =true	a,b,c
+
+    os.remove(name)
+end
