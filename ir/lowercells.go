@@ -39,6 +39,9 @@ import (
 //     metamethod, a __close), which could change the cell.
 func LowerCells(c Code) Code {
 	regs := c.Registers
+	if !slices.ContainsFunc(regs, func(r RegData) bool { return r.IsCell }) {
+		return c
+	}
 	isCell := func(r Register) bool { return regs[r].IsCell }
 	fixed := func(r Register) bool { return regs[r].IsFixed }
 	e := NewEdits(c)
@@ -47,12 +50,14 @@ func LowerCells(c Code) Code {
 	// before anything else, the parameters' recv included: the frame does
 	// these loads when it is made, so their registers must be ones the recv
 	// does not write, which this order ensures.
+	var reads, writes []Register // of the current instruction
 	readsContents := map[Register]bool{}
 	for _, instr := range c.Instructions {
 		if _, ok := instr.(MkClosure); ok {
 			continue
 		}
-		for _, r := range instr.Reads() {
+		reads = instr.AppendReads(reads[:0])
+		for _, r := range reads {
 			readsContents[r] = true
 		}
 	}
@@ -82,9 +87,11 @@ func LowerCells(c Code) Code {
 		afterParams++
 	}
 	boxed := map[Register]bool{}
+	var mentions []Register
 	for i, instr := range c.Instructions {
-		writes := instr.Writes()
-		for _, r := range slices.Concat(writes, instr.Reads()) {
+		writes = instr.AppendWrites(writes[:0])
+		mentions = instr.AppendReads(append(mentions[:0], writes...))
+		for _, r := range mentions {
 			if !isCell(r) || upvalue[r] || boxed[r] {
 				continue
 			}
@@ -178,7 +185,7 @@ func LowerCells(c Code) Code {
 				continue
 			}
 		}
-		reads, writes := instr.Reads(), instr.Writes()
+		reads, writes = instr.AppendReads(reads[:0]), instr.AppendWrites(writes[:0])
 		temps := map[Register]Register{}
 		changed := false
 		for _, r := range reads {

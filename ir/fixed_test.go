@@ -52,14 +52,14 @@ func TestMarkFixed(t *testing.T) {
 
 	// A cell is shared: a closure writing its upvalue changes it in its
 	// maker too, and a change in the maker reaches the closure.
-	main := testCode(0, 4, []Register{1, 2},
+	main := testCode(0, 10, []Register{1, 2},
 		load(1), load(2),
 		MkClosure{Dst: 3, Code: 1, Upvalues: []Register{1, 2}},
 		use(1), use(2),
 	)
 	main.UpvalueDests = []Register{0}
 	main.Registers[0].IsCell = true
-	child := testCode(0, 2, []Register{0, 1}, load(0), use(1))
+	child := testCode(0, 10, []Register{0, 1}, load(0), use(1))
 	child.UpvalueDests = []Register{0, 1}
 	out := markFixed([]Constant{&main, &child})
 	m, c := out[0].(*Code), out[1].(*Code)

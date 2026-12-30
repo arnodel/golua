@@ -13,8 +13,8 @@ package ir
 type Edits struct {
 	code     Code
 	inserts  map[int][]Instruction // position -> instructions to put before it
-	replaced map[int]Instruction   // position -> what stands there instead
-	deleted  map[int]bool          // positions of instructions that go
+	replaced []Instruction         // by position: what stands there instead, or nil
+	deleted  []bool                // by position: whether the instruction goes
 	rename   map[Register]Register // reads of the key read the value instead
 	retarget map[int]Label         // jump at the position -> its new target
 	added    []RegData             // registers added after the code's own
@@ -26,8 +26,8 @@ func NewEdits(c Code) *Edits {
 	return &Edits{
 		code:     c,
 		inserts:  map[int][]Instruction{},
-		replaced: map[int]Instruction{},
-		deleted:  map[int]bool{},
+		replaced: make([]Instruction, len(c.Instructions)),
+		deleted:  make([]bool, len(c.Instructions)),
 		rename:   map[Register]Register{},
 		retarget: map[int]Label{},
 		nregs:    len(c.Registers),
@@ -70,7 +70,7 @@ func (e *Edits) ReplaceRead(pos int, from, to Register) {
 // replacement if there is one, else the original.  Renames of reads and
 // retargeted jumps are applied by Apply, not here.
 func (e *Edits) Current(pos int) Instruction {
-	if instr, ok := e.replaced[pos]; ok {
+	if instr := e.replaced[pos]; instr != nil {
 		return instr
 	}
 	return e.code.Instructions[pos]
@@ -97,6 +97,7 @@ func (e *Edits) NewRegister(data RegData) Register {
 func (e *Edits) Apply(c Code) Code {
 	out := make([]Instruction, 0, len(c.Instructions)+len(e.inserts))
 	lines := make([]int, 0, len(c.Instructions)+len(e.inserts))
+	var reads []Register
 	for i := 0; i <= len(c.Instructions); i++ {
 		for _, in := range e.inserts[i] {
 			out = append(out, in)
@@ -106,9 +107,12 @@ func (e *Edits) Apply(c Code) Code {
 			continue
 		}
 		instr := e.Current(i)
-		for _, r := range instr.Reads() {
-			if to, ok := e.rename[r]; ok {
-				instr = instr.ReplaceRead(r, to)
+		if len(e.rename) > 0 {
+			reads = instr.AppendReads(reads[:0])
+			for _, r := range reads {
+				if to, ok := e.rename[r]; ok {
+					instr = instr.ReplaceRead(r, to)
+				}
 			}
 		}
 		if to, ok := e.retarget[i]; ok {

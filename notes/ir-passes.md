@@ -37,7 +37,7 @@ condition costs an opcode".
 ## The IR model, as a pass sees it
 
 - A function is a flat list of `ir.Instruction` with parallel `Lines`.  Every
-  instruction implements `Operands`: `Reads()`, `Writes()`,
+  instruction implements `Operands`: `AppendReads(rs)`, `AppendWrites(rs)`,
   `ReplaceRead(from, to)`.  Keep the two lists honest: a table being stored
   into is read; `prepfor`/`advfor` both read and write their registers;
   `MkVarargTable` writes its etc register too.

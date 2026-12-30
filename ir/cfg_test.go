@@ -455,12 +455,12 @@ func checkGraph(t *testing.T, instrs []Instruction, g *Graph, liveIn []RegSet, r
 	// an instruction that needs r without first passing one that sets it.
 	uses := func(i int, r Register) bool {
 		_, clear := instrs[i].(ClearReg)
-		return slices.Contains(instrs[i].Reads(), r) ||
-			regs[r].IsCell && !clear && slices.Contains(instrs[i].Writes(), r)
+		return slices.Contains(instrs[i].AppendReads(nil), r) ||
+			regs[r].IsCell && !clear && slices.Contains(instrs[i].AppendWrites(nil), r)
 	}
 	defines := func(i int, r Register) bool {
 		_, clear := instrs[i].(ClearReg)
-		return (!regs[r].IsCell || clear) && slices.Contains(instrs[i].Writes(), r)
+		return (!regs[r].IsCell || clear) && slices.Contains(instrs[i].AppendWrites(nil), r)
 	}
 	liveBefore := func(i int, r Register) bool {
 		seen := map[int]bool{i: true}
