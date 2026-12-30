@@ -159,6 +159,7 @@ func (c condJumpCompiler) constant(e ast.ExpNode, truth bool) {
 
 // The other expressions are computed as a value, then tested.
 
+func (c condJumpCompiler) ProcessBracketsExp(b ast.Brackets)         { c.jumpOnValue(b) }
 func (c condJumpCompiler) ProcessEtcExp(e ast.Etc)                   { c.jumpOnValue(e) }
 func (c condJumpCompiler) ProcessFunctionExp(f ast.Function)         { c.jumpOnValue(f) }
 func (c condJumpCompiler) ProcessFunctionCallExp(f ast.FunctionCall) { c.jumpOnValue(f) }

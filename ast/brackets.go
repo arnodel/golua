@@ -19,10 +19,9 @@ func (b Brackets) Locate() Location {
 	return b.Exp.Locate()
 }
 
-// ProcessExp uses the given ExpProcessor to process the expression in the
-// brackets, which gives one value when it is not processed as a TailExpNode.
+// ProcessExp uses the given ExpProcessor to process the receiver.
 func (b Brackets) ProcessExp(p ExpProcessor) {
-	b.Exp.ProcessExp(p)
+	p.ProcessBracketsExp(b)
 }
 
 // HWrite prints a tree representation of the node.

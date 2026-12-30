@@ -69,6 +69,7 @@ type StatProcessor interface {
 type ExpProcessor interface {
 	ProcessBinOpExp(BinOp)
 	ProcesBoolExp(Bool)
+	ProcessBracketsExp(Brackets)
 	ProcessEtcExp(Etc)
 	ProcessFunctionExp(Function)
 	ProcessFunctionCallExp(FunctionCall)

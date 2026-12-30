@@ -91,6 +91,16 @@ func (c *expCompiler) ProcesBoolExp(b ast.Bool) {
 	c.emitLoadConst(b, ir.Bool(b.Val), c.dst)
 }
 
+// ProcessBracketsExp compiles a call or "..." in brackets, which gives one
+// value.
+//
+// That is what compiling the expression in the brackets as an ExpNode does.
+// Only the last expression of a list can give more, and it is then compiled as
+// a TailExpNode, which a call and "..." are but Brackets is not.
+func (c *expCompiler) ProcessBracketsExp(b ast.Brackets) {
+	c.CompileExp(b.Exp)
+}
+
 // ProcessEtcExp compiles a EtcExp.
 func (c *expCompiler) ProcessEtcExp(e ast.Etc) {
 	reg := c.getEllipsisReg()
