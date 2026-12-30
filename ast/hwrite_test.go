@@ -20,7 +20,7 @@ func TestHWriteRendersNames(t *testing.T) {
 	}{
 		{ForStat{Var: name("i")}, "for i"},
 		{GotoStat{Label: name("done")}, "goto done"},
-		{&FunctionCall{Target: name("obj"), Method: name("m")}, "method: m"},
+		{FunctionCall{Target: name("obj"), Method: name("m")}, "method: m"},
 		{Brackets{Exp: Etc{}}, "brackets"},
 		{LocalStat{NameAttribs: []NameAttrib{{Name: name("x")}}}, "name_0: x"},
 		{LocalStat{NameAttribs: []NameAttrib{{Name: name("c"), Attrib: &DeclAttrib{Type: ConstAttrib}}}}, "name_0: c <const>"},

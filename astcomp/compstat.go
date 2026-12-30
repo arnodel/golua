@@ -80,7 +80,7 @@ func (c *compiler) ProcessForInStat(s ast.ForInStat) {
 	}
 	c.CompileStat(ast.LocalStat{
 		NameAttribs: nameAttribs,
-		Values: []ast.ExpNode{&ast.FunctionCall{
+		Values: []ast.ExpNode{ast.FunctionCall{
 			Location: s.Params[0].Locate(), // To report the line where the function is if it fails
 			Target:   ast.Name{Location: s.Location, Val: string(loopFRegName)},
 			Args: []ast.ExpNode{
@@ -171,7 +171,7 @@ func (c *compiler) ProcessForStat(s ast.ForStat) {
 }
 
 // ProcessFunctionCallStat compiles a FunctionCallStat.
-func (c *compiler) ProcessFunctionCallStat(f *ast.FunctionCall) {
+func (c *compiler) ProcessFunctionCallStat(f ast.FunctionCall) {
 	c.compileCall(f, false)
 	c.emitInstr(f, ir.Receive{})
 }
@@ -520,11 +520,11 @@ func getBackLabels(c *ir.CodeBuilder, statements []ast.Stat) int {
 	return count
 }
 
-func (c *compiler) getTailCall(rtn []ast.ExpNode) (*ast.FunctionCall, bool) {
+func (c *compiler) getTailCall(rtn []ast.ExpNode) (ast.FunctionCall, bool) {
 	if len(rtn) != 1 || c.HasPendingCloseActions() {
-		return nil, false
+		return ast.FunctionCall{}, false
 	}
-	fc, ok := rtn[0].(*ast.FunctionCall)
+	fc, ok := rtn[0].(ast.FunctionCall)
 	return fc, ok
 }
 

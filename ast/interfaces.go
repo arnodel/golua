@@ -52,7 +52,7 @@ type StatProcessor interface {
 	ProcessEmptyStat(EmptyStat)
 	ProcessForInStat(ForInStat)
 	ProcessForStat(ForStat)
-	ProcessFunctionCallStat(*FunctionCall)
+	ProcessFunctionCallStat(FunctionCall)
 	ProcessGlobalFunctionStat(GlobalFunctionStat)
 	ProcessGlobalStat(GlobalStat)
 	ProcessGlobalWildcardStat(GlobalWildcardStat)
@@ -71,7 +71,7 @@ type ExpProcessor interface {
 	ProcesBoolExp(Bool)
 	ProcessEtcExp(Etc)
 	ProcessFunctionExp(Function)
-	ProcessFunctionCallExp(*FunctionCall)
+	ProcessFunctionCallExp(FunctionCall)
 	ProcessIndexExp(IndexExp)
 	ProcessNameExp(Name)
 	ProcessNilExp(Nil)
@@ -85,7 +85,7 @@ type ExpProcessor interface {
 // A TailExpProcessor can process all implementations fo TailExpNode.
 type TailExpProcessor interface {
 	ProcessEtcTailExp(Etc)
-	ProcessFunctionCallTailExp(*FunctionCall)
+	ProcessFunctionCallTailExp(FunctionCall)
 }
 
 // A VarProcessor can process all types of l-values.

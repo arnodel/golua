@@ -110,7 +110,7 @@ func (c *expCompiler) ProcessFunctionExp(f ast.Function) {
 }
 
 // ProcessFunctionCallExp compiles a FunctionCall which gives one value.
-func (c *expCompiler) ProcessFunctionCallExp(f *ast.FunctionCall) {
+func (c *expCompiler) ProcessFunctionCallExp(f ast.FunctionCall) {
 	c.compileCall(f, false)
 	c.emitInstr(f, ir.Receive{Dst: []ir.Register{c.dst}})
 }
@@ -293,7 +293,7 @@ func (c tailExpCompiler) ProcessEtcTailExp(e ast.Etc) {
 }
 
 // ProcessFunctionCallTailExp compiles a FunctionCall tail expression.
-func (c tailExpCompiler) ProcessFunctionCallTailExp(f *ast.FunctionCall) {
+func (c tailExpCompiler) ProcessFunctionCallTailExp(f ast.FunctionCall) {
 	c.compileCall(f, false)
 	c.emitInstr(f, ir.Receive{Dst: c.dsts})
 }
@@ -317,7 +317,7 @@ func (c *etcExpCompiler) ProcessEtcTailExp(e ast.Etc) {
 	c.dst = c.getEllipsisReg()
 }
 
-func (c *etcExpCompiler) ProcessFunctionCallTailExp(f *ast.FunctionCall) {
+func (c *etcExpCompiler) ProcessFunctionCallTailExp(f ast.FunctionCall) {
 	c.compileCall(f, false)
 	c.emitInstr(f, ir.ReceiveEtc{Etc: c.dst})
 }
@@ -461,7 +461,7 @@ func (c *compiler) getCallerReg() ir.Register {
 	return reg
 }
 
-func (c *compiler) compileCall(f *ast.FunctionCall, tail bool) {
+func (c *compiler) compileCall(f ast.FunctionCall, tail bool) {
 	fReg := c.compileExpNoDestHint(f.Target)
 	self := noRegister
 	if f.Method.Val != "" {
