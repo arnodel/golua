@@ -73,9 +73,9 @@ type Graph struct {
 
 	// Idom holds, once FindDominators has run, each block's immediate
 	// dominator: the last block that every path from the entry to it goes
-	// through.  The entry is its own; an unreachable block has -1.  Following Idom from any reachable
-	// block leads to the entry, so the immediate dominators form a tree,
-	// which Dominates walks.
+	// through.  The entry is its own; an unreachable block has -1.
+	// Following Idom from any reachable block leads to the entry, so the
+	// immediate dominators form a tree, which Dominates walks.
 	Idom []int
 
 	// Loops holds the loops, once FindLoops has run, each before the loops
@@ -253,10 +253,19 @@ func (g *Graph) orderBlocks() {
 	}
 }
 
-// FindDominators works out Idom.  It uses the iterative algorithm of Cooper, Harvey and Kennedy
-// ("A Simple, Fast Dominance Algorithm"): a block's immediate dominator is
-// where the dominator chains of its predecessors meet, repeated in reverse
-// postorder until nothing changes.
+// FindDominators works out Idom.
+//
+// No pass uses dominators for the moment.  They would be useful to one that
+// reuses work already done: what a block computes has been computed whenever a
+// block it dominates runs, so the second block need not compute it again, as
+// long as no register involved is written in between.  In the same way,
+// something that several blocks compute can be computed once, in the nearest
+// block that dominates them all.
+//
+// It uses the iterative algorithm of Cooper, Harvey and Kennedy ("A Simple,
+// Fast Dominance Algorithm"): a block's immediate dominator is where the
+// dominator chains of its predecessors meet, repeated in reverse postorder
+// until nothing changes.
 func (g *Graph) FindDominators() {
 	g.Idom = make([]int, len(g.Blocks))
 	for i := range g.Idom {

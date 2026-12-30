@@ -63,7 +63,10 @@ and the code generator are unaffected.
   goes through X.  This is where code can be put so that it has run before Y
   on every path.  The simple iterative algorithm (Cooper, Harvey and
   Kennedy, "A Simple, Fast Dominance Algorithm") is enough at our function
-  sizes.
+  sizes.  No pass uses dominators for the moment, so they are only worked out
+  on request (`FindDominators`).  They would be useful to a pass that reuses a
+  value computed earlier instead of computing it again, or that computes once,
+  in a block that dominates them all, what several blocks need.
 - **Loops, as strongly connected components**: sets of blocks where each can
   reach all the others (Tarjan's algorithm).  For each loop: its blocks, its
   entries (blocks with a predecessor outside the loop) and its exits.  In the
