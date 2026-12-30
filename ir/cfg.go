@@ -2,6 +2,7 @@ package ir
 
 import (
 	"fmt"
+	"iter"
 	"math/bits"
 	"slices"
 )
@@ -428,6 +429,19 @@ func (s RegSet) Len() int {
 		n += bits.OnesCount64(w)
 	}
 	return n
+}
+
+// All goes through the registers in the set, in increasing order.
+func (s RegSet) All() iter.Seq[Register] {
+	return func(yield func(Register) bool) {
+		for i, w := range s {
+			for ; w != 0; w &= w - 1 {
+				if !yield(Register(i*64 + bits.TrailingZeros64(w))) {
+					return
+				}
+			}
+		}
+	}
 }
 
 // Liveness says, for each block of g, which registers are live when it

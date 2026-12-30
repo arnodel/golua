@@ -1,6 +1,7 @@
 package ir
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -219,4 +220,51 @@ func TestForLoopVariable(t *testing.T) {
 		Combine{Op: ops.OpMul, Dst: 3, Lsrc: v, Rsrc: 2},
 		JumpIf{Cond: counter, Label: 1},
 	)
+}
+
+// A write looks at the copies of the register written, not at all the valid
+// ones: they pile up in a long block.
+func TestValidCopies(t *testing.T) {
+	v := newValidCopies()
+	for r := Register(2); r < 1000; r++ {
+		v.add(Transform{Op: ops.OpId, Dst: r, Src: 0})
+	}
+	v.add(Transform{Op: ops.OpId, Dst: 1000, Src: 1})
+	v.add(Transform{Op: ops.OpId, Dst: 2, Src: 1})
+	for r := Register(3); r < 500; r++ {
+		v.invalidate(r)
+	}
+	v.invalidate(1)
+	if v.looks != 2 {
+		t.Errorf("looked at %d copies, want the 2 of r1", v.looks)
+	}
+	v.invalidate(0)
+	if len(v.source) != 0 {
+		t.Errorf("%d copies still valid", len(v.source))
+	}
+}
+
+// A register copied and written again and again has its copies looked at once
+// for the block, not once for each write.
+func TestAvailableCopiesWork(t *testing.T) {
+	const n = 1000
+	var instrs []Instruction
+	for r := Register(1); r <= n; r++ {
+		instrs = append(instrs, move(r, 0), LoadConst{Dst: 0})
+	}
+	cs := availableCopies(analyse(testCode(1, n, nil, instrs...)))
+	if len(cs.pairs) != n || cs.looks != 2*n {
+		t.Errorf("looked at %d pairs for %d copies, want %d for %d", cs.looks, len(cs.pairs), 2*n, n)
+	}
+}
+
+func TestRegSetAll(t *testing.T) {
+	s := NewRegSet(200)
+	want := []Register{0, 1, 63, 64, 130, 199}
+	for _, r := range want {
+		s.Add(r)
+	}
+	if got := slices.Collect(s.All()); !slices.Equal(got, want) {
+		t.Errorf("got %v, want %v", got, want)
+	}
 }
