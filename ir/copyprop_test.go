@@ -156,6 +156,33 @@ func TestPropagateCopies(t *testing.T) {
 	}
 	check(t, "missing on a path", PropagateCopies(testCode(3, 1, nil, missing...)), missing...)
 
+	// Nor when one of the registers is written after the copy, in the block
+	// that makes it: the original here,
+	source := []Instruction{
+		move(i, q),
+		LoadConst{Dst: q, Kidx: 0},
+		DeclareLabel{Label: 1},
+		SetIndexK{Table: i, Kidx: 0, Src: j},
+	}
+	check(t, "original written later", PropagateCopies(testCode(3, 0, nil, source...)), source...)
+
+	// and the copy here.
+	dest := []Instruction{
+		move(i, q),
+		LoadConst{Dst: i, Kidx: 0},
+		DeclareLabel{Label: 1},
+		SetIndexK{Table: i, Kidx: 0, Src: j},
+	}
+	check(t, "copy written later", PropagateCopies(testCode(3, 0, nil, dest...)), dest...)
+
+	// The same within a block.
+	within := []Instruction{
+		move(i, q),
+		LoadConst{Dst: i, Kidx: 0},
+		SetIndexK{Table: i, Kidx: 0, Src: j},
+	}
+	check(t, "copy written in the block", PropagateCopies(testCode(3, 0, nil, within...)), within...)
+
 	// A register the instruction also writes is not substituted.
 	forloop := []Instruction{
 		move(3, q), move(4, i), move(5, j),
@@ -238,7 +265,14 @@ func TestValidCopies(t *testing.T) {
 	if v.looks != 2 {
 		t.Errorf("looked at %d copies, want the 2 of r1", v.looks)
 	}
+	// Register 500 is now a copy of r2, so writing r0 doesn't matter to it.
+	v.invalidate(500)
+	v.add(Transform{Op: ops.OpId, Dst: 500, Src: 2})
 	v.invalidate(0)
+	if v.source[500] != 2 {
+		t.Error("a copy of r2 is forgotten when r0 is written")
+	}
+	v.invalidate(2)
 	if len(v.source) != 0 {
 		t.Errorf("%d copies still valid", len(v.source))
 	}
