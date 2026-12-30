@@ -71,14 +71,15 @@ type Graph struct {
 	// block's dominators all come before it.
 	Order []int
 
-	// Idom holds, for each block, its immediate dominator: the last block
-	// that every path from the entry to it goes through.  The entry is its
-	// own; an unreachable block has -1.  Following Idom from any reachable
-	// block leads to the entry, so the immediate dominators form a tree,
-	// which Dominates walks.
+	// Idom holds, once FindDominators has run, each block's immediate
+	// dominator: the last block that every path from the entry to it goes
+	// through.  The entry is its own; an unreachable block has -1.
+	// Following Idom from any reachable block leads to the entry, so the
+	// immediate dominators form a tree, which Dominates walks.
 	Idom []int
 
-	// Loops holds the loops, each before the loops nested in it.
+	// Loops holds the loops, once FindLoops has run, each before the loops
+	// nested in it.
 	Loops []Loop
 
 	// rank is the inverse of Order: rank[b] is the position of block b in
@@ -93,7 +94,7 @@ type Graph struct {
 type Block struct {
 	Start, End   int
 	Succs, Preds []int // block indices, increasing, without repeats
-	Loop         int   // innermost loop containing the block, or -1
+	Loop         int   // innermost loop containing the block, or -1 (see FindLoops)
 }
 
 // Loop is a set of blocks where each can reach all the others: a strongly
@@ -107,16 +108,13 @@ type Loop struct {
 	Parent  int   // the loop this one is nested in, or -1
 }
 
-// NewGraph builds the control-flow graph of instrs.
+// NewGraph builds the control-flow graph of instrs: its blocks and their
+// order.  Dominators and loops take longer to work out and most passes don't
+// need them, so they have to be asked for.
 func NewGraph(instrs []Instruction) *Graph {
 	g := &Graph{}
 	g.cutBlocks(instrs)
 	g.orderBlocks()
-	g.findDominators()
-	for i := range g.Blocks {
-		g.Blocks[i].Loop = -1
-	}
-	g.findLoops(slices.Sorted(slices.Values(g.Order)), -1, map[[2]int]bool{})
 	return g
 }
 
@@ -135,7 +133,7 @@ func (g *Graph) LabelBlock(lbl Label) int {
 
 // Dominates reports whether every path from the entry to block b goes
 // through block a.  A block dominates itself.  Nothing dominates an
-// unreachable block.
+// unreachable block.  FindDominators must have run.
 func (g *Graph) Dominates(a, b int) bool {
 	if !g.Reachable(a) || !g.Reachable(b) {
 		return false
@@ -151,7 +149,7 @@ func (g *Graph) cutBlocks(instrs []Instruction) {
 	start := 0
 	cut := func(end int) {
 		if end > start {
-			g.Blocks = append(g.Blocks, Block{Start: start, End: end})
+			g.Blocks = append(g.Blocks, Block{Start: start, End: end, Loop: -1})
 			start = end
 		}
 	}
@@ -170,7 +168,7 @@ func (g *Graph) cutBlocks(instrs []Instruction) {
 	}
 	cut(len(instrs))
 	if len(g.Blocks) == 0 {
-		g.Blocks = []Block{{}}
+		g.Blocks = []Block{{Loop: -1}}
 	}
 
 	target := func(lbl Label) int {
@@ -255,11 +253,20 @@ func (g *Graph) orderBlocks() {
 	}
 }
 
-// findDominators uses the iterative algorithm of Cooper, Harvey and Kennedy
-// ("A Simple, Fast Dominance Algorithm"): a block's immediate dominator is
-// where the dominator chains of its predecessors meet, repeated in reverse
-// postorder until nothing changes.
-func (g *Graph) findDominators() {
+// FindDominators works out Idom.
+//
+// No pass uses dominators for the moment.  They would be useful to one that
+// reuses work already done: what a block computes has been computed whenever a
+// block it dominates runs, so the second block need not compute it again, as
+// long as no register involved is written in between.  In the same way,
+// something that several blocks compute can be computed once, in the nearest
+// block that dominates them all.
+//
+// It uses the iterative algorithm of Cooper, Harvey and Kennedy ("A Simple,
+// Fast Dominance Algorithm"): a block's immediate dominator is where the
+// dominator chains of its predecessors meet, repeated in reverse postorder
+// until nothing changes.
+func (g *Graph) FindDominators() {
 	g.Idom = make([]int, len(g.Blocks))
 	for i := range g.Idom {
 		g.Idom[i] = -1
@@ -297,52 +304,67 @@ func (g *Graph) findDominators() {
 	}
 }
 
-// findLoops finds the loops among blocks (in increasing order), nested in
-// loop parent, ignoring the edges in removed.  Each loop is a strongly
-// connected component; the loops nested in it are the components of its
-// blocks once the edges back to its entries are removed.
-func (g *Graph) findLoops(blocks []int, parent int, removed map[[2]int]bool) {
-	in := map[int]bool{}
-	for _, b := range blocks {
-		in[b] = true
+// FindLoops works out Loops, and which one each block is in.
+func (g *Graph) FindLoops() {
+	if !g.hasCycle() {
+		return
 	}
-	succs := func(b int) []int {
-		var out []int
+	g.findLoops(slices.Sorted(slices.Values(g.Order)), -1, map[[2]int]bool{}, newComponentFinder(len(g.Blocks)))
+}
+
+// hasCycle reports whether some edge doesn't go forward in Order.  Without one
+// there are no loops.
+func (g *Graph) hasCycle() bool {
+	for _, b := range g.Order {
 		for _, s := range g.Blocks[b].Succs {
-			if in[s] && !removed[[2]int{b, s}] {
-				out = append(out, s)
+			if g.rank[s] <= g.rank[b] {
+				return true
 			}
 		}
-		return out
 	}
-	for _, scc := range components(blocks, succs) {
-		if len(scc) == 1 && !slices.Contains(succs(scc[0]), scc[0]) {
+	return false
+}
+
+// findLoops finds the loops among blocks (in increasing order), which are those
+// of loop parent, ignoring the edges in removed.  Each loop is a strongly
+// connected component; the loops nested in it are the components of its
+// blocks once the edges back to its entries are removed.
+func (g *Graph) findLoops(blocks []int, parent int, removed map[[2]int]bool, cf *componentFinder) {
+	// None of the blocks has been found to be in a nested loop yet, so Loop says
+	// which blocks are among them.
+	succs := func(b int, yield func(int)) {
+		for _, s := range g.Blocks[b].Succs {
+			if g.Blocks[s].Loop == parent && !removed[[2]int{b, s}] {
+				yield(s)
+			}
+		}
+	}
+	for _, scc := range cf.components(blocks, succs) {
+		if b := scc[0]; len(scc) == 1 && (!slices.Contains(g.Blocks[b].Succs, b) || removed[[2]int{b, b}]) {
 			continue
 		}
 		slices.Sort(scc)
+		idx := len(g.Loops)
 		l := Loop{Blocks: scc, Parent: parent}
-		inLoop := map[int]bool{}
 		for _, b := range scc {
-			inLoop[b] = true
+			g.Blocks[b].Loop = idx
 		}
 		for _, b := range scc {
 			outside := b == 0
 			for _, p := range g.Blocks[b].Preds {
-				outside = outside || g.Reachable(p) && !inLoop[p]
+				outside = outside || g.Reachable(p) && g.Blocks[p].Loop != idx
 			}
 			if outside {
 				l.Entries = append(l.Entries, b)
 			}
 			for _, s := range g.Blocks[b].Succs {
-				if !inLoop[s] {
+				if g.Blocks[s].Loop != idx {
 					l.Exits = append(l.Exits, s)
 				}
 			}
-			g.Blocks[b].Loop = len(g.Loops)
 		}
 		slices.Sort(l.Exits)
 		l.Exits = slices.Compact(l.Exits)
-		idx := len(g.Loops)
 		g.Loops = append(g.Loops, l)
 		for _, b := range scc {
 			for _, e := range l.Entries {
@@ -351,48 +373,63 @@ func (g *Graph) findLoops(blocks []int, parent int, removed map[[2]int]bool) {
 				}
 			}
 		}
-		g.findLoops(scc, idx, removed)
+		g.findLoops(scc, idx, removed, cf)
 	}
 }
 
-// components returns the strongly connected components of the graph on
-// nodes given by succs, using Tarjan's algorithm.
-func components(nodes []int, succs func(int) []int) [][]int {
-	index := map[int]int{}
-	low := map[int]int{}
-	onStack := map[int]bool{}
+// A componentFinder finds strongly connected components, using Tarjan's
+// algorithm.  It keeps its working storage from one search to the next: the
+// loops of a function are many searches, each of a few of its blocks.
+type componentFinder struct {
+	index   []int // order in which each node was visited, or -1
+	low     []int
+	onStack []bool
+}
+
+// newComponentFinder returns a componentFinder for nodes below n.
+func newComponentFinder(n int) *componentFinder {
+	return &componentFinder{index: make([]int, n), low: make([]int, n), onStack: make([]bool, n)}
+}
+
+// components returns the strongly connected components of the graph on nodes,
+// where succs calls yield with each node that follows b, all of them in nodes.
+func (cf *componentFinder) components(nodes []int, succs func(b int, yield func(int))) [][]int {
+	index, low, onStack := cf.index, cf.low, cf.onStack
+	for _, v := range nodes {
+		index[v] = -1
+	}
+	visited := 0
 	var stack []int
 	var sccs [][]int
 	var visit func(v int)
 	visit = func(v int) {
-		index[v] = len(index)
-		low[v] = index[v]
+		index[v] = visited
+		low[v] = visited
+		visited++
 		stack = append(stack, v)
 		onStack[v] = true
-		for _, w := range succs(v) {
-			if _, seen := index[w]; !seen {
+		succs(v, func(w int) {
+			if index[w] < 0 {
 				visit(w)
 				low[v] = min(low[v], low[w])
 			} else if onStack[w] {
 				low[v] = min(low[v], index[w])
 			}
-		}
+		})
 		if low[v] == index[v] {
-			var scc []int
-			for {
-				w := stack[len(stack)-1]
-				stack = stack[:len(stack)-1]
-				onStack[w] = false
-				scc = append(scc, w)
-				if w == v {
-					break
-				}
+			i := len(stack) - 1
+			for stack[i] != v {
+				i--
 			}
-			sccs = append(sccs, scc)
+			for _, w := range stack[i:] {
+				onStack[w] = false
+			}
+			sccs = append(sccs, slices.Clone(stack[i:]))
+			stack = stack[:i]
 		}
 	}
 	for _, v := range nodes {
-		if _, seen := index[v]; !seen {
+		if index[v] < 0 {
 			visit(v)
 		}
 	}

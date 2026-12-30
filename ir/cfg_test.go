@@ -122,7 +122,7 @@ b1 1-2 ->[2] idom -1
 b2 2-5 ->[] idom 0
 `},
 	} {
-		g := NewGraph(tc.instrs)
+		g := fullGraph(tc.instrs)
 		if got := "\n" + renderGraph(g); got != tc.want {
 			t.Errorf("%s:\ngot%swant%s", tc.name, got, tc.want)
 		}
@@ -159,7 +159,7 @@ func TestLiveness(t *testing.T) {
 		lbl(2), jif(1, 0),
 		ret(1),
 	}
-	g := NewGraph(instrs)
+	g := fullGraph(instrs)
 	in, out := g.Liveness(instrs, make([]RegData, 3))
 	for b, want := range [][]Register{{0, 2}, {0, 1, 2}, {0, 1, 2}, {1}} {
 		if got := regSet(in[b], 3); !slices.Equal(got, want) {
@@ -192,7 +192,7 @@ func TestGraphRandom(t *testing.T) {
 	defer func() { t.Logf("%d loops, %d nested, %d with several entries", loops, nested, multi) }()
 	for iter := 0; iter < 2000; iter++ {
 		instrs := randomCode(rnd, nregs)
-		g := NewGraph(instrs)
+		g := fullGraph(instrs)
 		in, _ := g.Liveness(instrs, regs)
 		checkGraph(t, instrs, g, in, regs)
 		for _, l := range g.Loops {
@@ -493,4 +493,12 @@ func checkGraph(t *testing.T, instrs []Instruction, g *Graph, liveIn []RegSet, r
 			}
 		}
 	}
+}
+
+// fullGraph returns the graph of instrs with its dominators and loops.
+func fullGraph(instrs []Instruction) *Graph {
+	g := NewGraph(instrs)
+	g.FindDominators()
+	g.FindLoops()
+	return g
 }
