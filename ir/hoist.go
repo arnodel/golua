@@ -49,6 +49,7 @@ const (
 // choices into edits to the code, which are then applied.
 func HoistConstants(c Code) Code {
 	a := analyse(c)
+	a.g.FindLoops()
 	if len(a.g.Loops) == 0 {
 		return c
 	}
