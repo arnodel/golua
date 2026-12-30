@@ -272,7 +272,7 @@ func (t *Thread) IsYieldable() bool {
 // the thread to yield or end, as it does for any thread that has a goroutine.
 func (t *Thread) moveToGoroutine(caller *Thread, c Cont, isCall bool) ([]Value, error) {
 	t.light = false
-	caller.ensureResumeCh()
+	ch := caller.ensureResumeCh()
 	t.startGoroutine(c, isCall)
-	return caller.getResumeValues()
+	return receiveValues(ch)
 }

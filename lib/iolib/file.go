@@ -345,6 +345,10 @@ func (f *File) ReleaseResources(d *rt.UserData) {
 
 // Best effort to flush and close files when they are no longer accessible.
 func (f *File) cleanup() {
+	if !f.IsClosable() {
+		f.writer.Flush()
+		return
+	}
 	if !f.IsClosed() {
 		f.Close()
 	}

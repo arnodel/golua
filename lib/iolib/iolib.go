@@ -81,6 +81,7 @@ func load(r *rt.Runtime) (rt.Value, func()) {
 		defaultOutput: stdout.AsUserData(),
 		defaultInput:  stdin.AsUserData(),
 		metatable:     meta,
+		stdFiles:      [...]*rt.UserData{stdin.AsUserData(), stdout.AsUserData(), stderr.AsUserData()},
 	}))
 	pkg := rt.NewTable()
 	r.SetEnv(pkg, "stdin", stdin)
@@ -124,6 +125,11 @@ type ioData struct {
 	defaultOutput *rt.UserData
 	defaultInput  *rt.UserData
 	metatable     *rt.Table
+
+	// The standard files are kept for as long as the runtime, whatever Lua
+	// code does with io.stdout: print writes to it too, and what it writes is
+	// saved when the file is released (see rt.Thread.Exit).
+	stdFiles [3]*rt.UserData
 }
 
 func getIoData(r *rt.Runtime) *ioData {

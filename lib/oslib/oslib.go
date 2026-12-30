@@ -125,8 +125,8 @@ func difftime(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 
 func exit(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 	var (
-		code  = 0
-		close = false
+		code       = 0
+		closeState = false
 	)
 	if c.HasNonNilArg(0) {
 		if success, ok := c.Arg(0).TryBool(); !ok {
@@ -140,13 +140,9 @@ func exit(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 		}
 	}
 	if c.NArgs() > 1 {
-		close = rt.Truth(c.Arg(1))
+		closeState = rt.Truth(c.Arg(1))
 	}
-	if close {
-		// TODO: "close" the runtime, i.e. cleanup.
-		_ = close
-	}
-	os.Exit(code)
+	t.Exit(code, closeState)
 	return nil, nil
 }
 

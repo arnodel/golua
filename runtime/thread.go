@@ -110,11 +110,15 @@ func NewThread(r *Runtime) *Thread {
 // goroutine, or waits for one that has: it must be there before the other
 // goroutine can send to it.  A light thread that resumes only light threads
 // never has one.
-func (t *Thread) ensureResumeCh() {
+//
+// It returns the channel.  A thread that is about to let another goroutine run
+// takes it here, because that goroutine can replace it (see closeMainThread).
+func (t *Thread) ensureResumeCh() chan valuesError {
 	if t.resumeCh == nil {
 		t.RequireSize(100) // A guess at the size of a channel
 		t.resumeCh = make(chan valuesError)
 	}
+	return t.resumeCh
 }
 
 // CurrentCont returns the continuation currently running (or suspended) in the
@@ -329,9 +333,9 @@ func (t *Thread) Resume(caller *Thread, args []Value) ([]Value, error) {
 	t.status = ThreadOK
 	t.mux.Unlock()
 	caller.mux.Unlock()
-	caller.ensureResumeCh()
+	ch := caller.ensureResumeCh()
 	t.sendResumeValues(args, nil, nil)
-	return caller.getResumeValues()
+	return receiveValues(ch)
 }
 
 // Close a suspended thread.  If successful, its status switches to dead.  The
@@ -360,7 +364,7 @@ func (t *Thread) Close(caller *Thread) (bool, error) {
 		caller.mux.Unlock()
 		return true, nil
 	}
-	caller.ensureResumeCh()
+	ch := caller.ensureResumeCh()
 	// The thread needs to go back to running to empty its close stack, before
 	// becoming dead.
 	t.caller = caller
@@ -368,7 +372,7 @@ func (t *Thread) Close(caller *Thread) (bool, error) {
 	t.mux.Unlock()
 	caller.mux.Unlock()
 	t.sendResumeValues(nil, nil, threadClose{})
-	_, err := caller.getResumeValues()
+	_, err := receiveValues(ch)
 	return true, err
 }
 
@@ -467,7 +471,11 @@ func (t *Thread) call(c Callable, args []Value, next Cont) error {
 }
 
 func (t *Thread) getResumeValues() ([]Value, error) {
-	res := <-t.resumeCh
+	return receiveValues(t.resumeCh)
+}
+
+func receiveValues(ch chan valuesError) ([]Value, error) {
+	res := <-ch
 	if res.exception != nil {
 		panic(res.exception)
 	}
