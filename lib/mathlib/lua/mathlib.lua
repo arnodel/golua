@@ -386,9 +386,17 @@ do
     print(pcall(math.fmod, 3, 0))
     --> ~false\t.*attempt to perform 'n%0'
 
-    -- TODO: fix implementation
-    -- print(math.fmod(-5, 2))
-    -- --> =-1
+    -- The result has the sign of the first argument, unlike that of %
+    print(math.fmod(-5, 3), math.fmod(5, -3), math.fmod(-5, -3), math.fmod(5, 3))
+    --> =-2	2	-2	2
+    print(math.fmod(-5.5, 3), math.fmod(5.5, -3), math.fmod(-5, 3.5), math.fmod(5, -3.5))
+    --> =-2.5	2.5	-1.5	1.5
+    print(math.fmod(-90, 360), math.fmod(-450.0, 360), math.fmod(-1, math.huge))
+    --> =-90	-90.0	-1.0
+    print(math.fmod(math.mininteger, -1), math.fmod(math.mininteger, math.maxinteger))
+    --> =0	-1
+    print(math.fmod(1, 0.0) ~= math.fmod(1, 0.0))
+    --> =true
 end
 
 do
