@@ -308,3 +308,25 @@ do
   f(10, 20, 30, 40)
 end
 --> =2	10	20
+
+-- A method can name its varargs too.
+do
+    local o = {name = "o"}
+
+    function o:all(...t) return self.name, t.n, t[1], t[2] end
+    print(o:all(7, 8))
+    --> =o	2	7	8
+
+    function o:rest(x, ...t) return self.name, x, t.n, t[1], ... end
+    print(o:rest(7, 8, 9))
+    --> =o	7	2	8	8	9
+
+    o.p = {name = "p"}
+    function o.p:none(...t) return self.name, t.n end
+    print(o.p:none())
+    --> =p	0
+
+    -- The name is a constant, as in other functions.
+    print(load("function o:m(...t) t = 1 end", "=src"))
+    --> ~^nil\t.*attempt to reassign constant variable 't'
+end
