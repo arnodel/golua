@@ -20,6 +20,10 @@ type Parser struct {
 	// parser, and the depth of the tree it builds (which the compiler walks
 	// recursively), both grow with it.
 	levels int
+
+	// noDots is true in the body of a function that doesn't have "..." as a
+	// parameter, where "..." cannot be used.  The main chunk can use it.
+	noDots bool
 }
 
 // maxSyntaxLevels bounds Parser.levels.  Without a bound, deeply nested
@@ -490,6 +494,9 @@ func (p *Parser) ShortExp(t *token.Token) (ast.ExpNode, *token.Token) {
 	case token.SgOpenBrace:
 		exp, t = p.TableConstructor(t)
 	case token.SgEtc:
+		if p.noDots {
+			panic(Error{Got: t, Message: "cannot use '...' outside a vararg function"})
+		}
 		exp, t = ast.NewEtc(t), p.Scan()
 	case token.KwFunction:
 		exp, t = p.FunctionDef(p.Scan())
@@ -582,7 +589,11 @@ ParamsLoop:
 		}
 	}
 	expectType(t, token.SgCloseBkt, "')'")
+	// "..." is that of the innermost function, never of one around it.
+	outerNoDots := p.noDots
+	p.noDots = !hasEtc
 	body, endTok := p.Block(p.Scan())
+	p.noDots = outerNoDots
 	expectType(endTok, token.KwEnd, "'end'")
 	def := ast.NewFunction(startTok, endTok, ast.NewParList(names, hasEtc, varargName), body)
 	return def, p.Scan()

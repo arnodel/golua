@@ -108,3 +108,30 @@ do
     print((function(...) if (...) then return (...).x, (...)["y"] end end)({x = 1, y = 2}))
     --> =1	2
 end
+
+-- "..." is that of the innermost function: it cannot be used if that function
+-- doesn't have it as a parameter, even if one around it does.
+do
+    local function try(src)
+        local f, err = load(src, "=src")
+        print(f and "ok" or err)
+    end
+
+    try("function f() return ... end")
+    --> =src:1:21: cannot use '...' outside a vararg function near '...'
+    try("function f(...) return function(x) return x, (...) end end")
+    --> =src:1:47: cannot use '...' outside a vararg function near '...'
+    try("function f() local g = function(...) end g(...) end")
+    --> =src:1:44: cannot use '...' outside a vararg function near '...'
+    try("function o:m() if false then return {...} end end")
+    --> =src:1:38: cannot use '...' outside a vararg function near '...'
+
+    try("local f = function() end return ...")
+    --> =ok
+    try("function f() return function(...) return ... end end")
+    --> =ok
+    try("function f(...) local g = function() end return ... end")
+    --> =ok
+    try("function f(...t) return t, ... end")
+    --> =ok
+end
