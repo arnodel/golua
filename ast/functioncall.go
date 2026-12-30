@@ -1,28 +1,11 @@
 package ast
 
-// TODO: the FunctionCall / BFunctionCall distinction is awkward.  Find a better
-// expression of the difference.
-
-// A BFunctionCall is an expression node that represents a function call
-// surrounded by brackets. This changes the semantics of the call in some
-// situations (e.g. ellipsis, tail calls).
-//
-// For example:
-//
-//    return f(x)   -- this may return multiple values and will be subject to TCO
-//    return (f(x)) -- this will only return one single value and will not be subject to TCO
-type BFunctionCall struct {
+// A FunctionCall is an expression node that represents a function call.
+type FunctionCall struct {
 	Location
 	Target ExpNode
 	Method Name
 	Args   []ExpNode
-}
-
-var _ ExpNode = BFunctionCall{}
-
-// A FunctionCall is an expression node that represents a function call.
-type FunctionCall struct {
-	*BFunctionCall
 }
 
 var _ ExpNode = FunctionCall{}
@@ -40,12 +23,12 @@ func NewFunctionCall(target ExpNode, method Name, args []ExpNode) FunctionCall {
 	} else if method.Val != "" {
 		loc = MergeLocations(loc, method)
 	}
-	return FunctionCall{&BFunctionCall{
+	return FunctionCall{
 		Location: loc,
 		Target:   target,
 		Method:   method,
 		Args:     args,
-	}}
+	}
 }
 
 // ProcessExp uses the given ExpProcessor to process the receiver.
@@ -63,17 +46,7 @@ func (f FunctionCall) ProcessStat(p StatProcessor) {
 	p.ProcessFunctionCallStat(f)
 }
 
-// InBrackets turns the receiver into a BFunctionCall.
-func (f FunctionCall) InBrackets() *BFunctionCall {
-	return f.BFunctionCall
-}
-
-// ProcessExp uses the given ExpProcessor to process the receiver.
-func (f BFunctionCall) ProcessExp(p ExpProcessor) {
-	p.ProcessBFunctionCallExp(f)
-}
-
-// func (f BFunctionCall) MethodLocation() Location {
+// func (f FunctionCall) MethodLocation() Location {
 // 	// If we have a method, that's going to be the location, else if the call if
 // 	// of the form "a.x()" then point to "x".
 // 	if f.Method.Val != "" {
@@ -86,7 +59,7 @@ func (f BFunctionCall) ProcessExp(p ExpProcessor) {
 // }
 
 // HWrite prints a tree representation of the node.
-func (f BFunctionCall) HWrite(w HWriter) {
+func (f FunctionCall) HWrite(w HWriter) {
 	w.Writef("call")
 	w.Indent()
 	w.Next()

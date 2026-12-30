@@ -67,9 +67,9 @@ type StatProcessor interface {
 
 // An ExpProcessor can process all implementations of ExpNode (i.e. expressions)
 type ExpProcessor interface {
-	ProcessBFunctionCallExp(BFunctionCall)
 	ProcessBinOpExp(BinOp)
 	ProcesBoolExp(Bool)
+	ProcessBracketsExp(Brackets)
 	ProcessEtcExp(Etc)
 	ProcessFunctionExp(Function)
 	ProcessFunctionCallExp(FunctionCall)
