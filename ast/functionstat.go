@@ -9,7 +9,7 @@ func NewFunctionStat(fName Var, method Name, fx Function) AssignStat {
 		loc := fx.Locate()
 		fx = NewFunction(
 			nil, nil,
-			NewParList(append([]Name{{Val: "self"}}, fx.Params...), fx.HasDots, nil),
+			NewParList(append([]Name{{Val: "self"}}, fx.Params...), fx.HasDots, fx.VarargName),
 			fx.Body,
 		)
 		fx.Location = loc
