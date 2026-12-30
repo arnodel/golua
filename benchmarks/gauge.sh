@@ -2,7 +2,10 @@
 # Time golua at several revisions against C Lua, on the benchmarks of the
 # working tree.
 #
-#   benchmarks/gauge.sh [-n rounds] [-l lua] REV...
+#   benchmarks/gauge.sh [-n rounds] [-l lua] [-s suite] REV...
+#
+# The suite is Standard, which times running programs, or Load, which times
+# loading them.
 #
 # Each revision's interpreter is built with this checkout's benchmarks/ in
 # place of its own, so every revision runs the same programs, with
@@ -17,16 +20,18 @@
 
 set -e
 rounds=3
+suite=Standard
 lua=${GOLUA_BENCH_LUA:-lua}
-while getopts n:l: opt; do
+while getopts n:l:s: opt; do
 	case $opt in
 	n) rounds=$OPTARG ;;
 	l) lua=$OPTARG ;;
+	s) suite=$OPTARG ;;
 	*) exit 2 ;;
 	esac
 done
 shift $((OPTIND - 1))
-[ $# -gt 0 ] || { echo "usage: $0 [-n rounds] [-l lua] REV..." >&2; exit 2; }
+[ $# -gt 0 ] || { echo "usage: $0 [-n rounds] [-l lua] [-s suite] REV..." >&2; exit 2; }
 lua=$(command -v "$lua") || { echo "$0: no C Lua to compare with" >&2; exit 1; }
 
 top=$(git rev-parse --show-toplevel)
@@ -53,9 +58,9 @@ for round in $(seq "$rounds"); do
 		echo "round $round/$rounds: $rev" >&2
 		if [ $i -eq 1 ]; then ref=$lua; else ref=; fi
 		(cd "$top/benchmarks" && GOLUA_BENCH_LUA=$ref "$work/$i.test" \
-			-test.run '^$' -test.bench . -test.count 1) >"$work/out" || true
-		sed -n "s|^--- FAIL: BenchmarkStandard/\([^/]*\)/impl=golua.*|$rev fails \1|p" "$work/out" >>"$work/fails"
-		sed -n "s|^BenchmarkStandard/\([^/]*\)/impl=\([a-z]*\)[^[:space:]]*[[:space:]].*[[:space:]]\([0-9.]*\) ns/op.*|\1 \2 $i \3|p" \
+			-test.run '^$' -test.bench "^Benchmark$suite\$" -test.count 1) >"$work/out" || true
+		sed -n "s|^--- FAIL: Benchmark$suite/\([^/]*\)/impl=golua.*|$rev fails \1|p" "$work/out" >>"$work/fails"
+		sed -n "s|^Benchmark$suite/\([^/]*\)/impl=\([a-z]*\)[^[:space:]]*[[:space:]].*[[:space:]]\([0-9.]*\) ns/op.*|\1 \2 $i \3|p" \
 			"$work/out" >>"$work/times"
 	done
 done

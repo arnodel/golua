@@ -9,6 +9,7 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"slices"
 	"strings"
 	"testing"
 
@@ -71,6 +72,24 @@ var benchmarks = []benchmark{
 	// and walked with pairs.
 	extra("arrays", "return f(800)", "159832000"),
 	extra("records", "return f(400)", "16290800"),
+}
+
+// Benchmarks of load, which the others don't time: each loads the sources that
+// a function of extra/load.lua returns, without running them.
+var loadBenchmarks = []benchmark{
+	loading("programs"),
+	loading("table"),
+	loading("statements"),
+	loading("branches"),
+}
+
+func loading(name string) benchmark {
+	return benchmark{name, fmt.Sprintf(`package.path = "extra/?.lua"
+		local srcs = require "load"[%q]()
+		function run()
+			for _, src in ipairs(srcs) do assert(load(src)) end
+			return "ok"
+		end`, name), "ok"}
 }
 
 // awfy is an Are We Fast Yet benchmark, run with the given inner iterations
@@ -175,7 +194,7 @@ func TestBenchmarks(t *testing.T) {
 	if testing.Short() {
 		t.Skip("benchmarks take a while")
 	}
-	for _, bm := range benchmarks {
+	for _, bm := range slices.Concat(benchmarks, loadBenchmarks) {
 		t.Run(bm.name, func(t *testing.T) {
 			r, run := newGolua(t, bm)
 			if got := runGolua(t, r, run); !matches(got, bm.want) {
@@ -194,6 +213,15 @@ func TestBenchmarks(t *testing.T) {
 // the reference Lua if there is one.  The reference Lua's time includes
 // starting it and loading the benchmark, spread over b.N iterations.
 func BenchmarkStandard(b *testing.B) {
+	runBenchmarks(b, benchmarks)
+}
+
+// BenchmarkLoad does the same for loading Lua source.
+func BenchmarkLoad(b *testing.B) {
+	runBenchmarks(b, loadBenchmarks)
+}
+
+func runBenchmarks(b *testing.B, benchmarks []benchmark) {
 	for _, bm := range benchmarks {
 		b.Run(bm.name+"/impl=golua", func(b *testing.B) {
 			r, run := newGolua(b, bm)
