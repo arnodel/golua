@@ -85,6 +85,7 @@ func TestVerifyOpcodes(t *testing.T) {
 		{"type3 bad A", code.LoadInt16(r2, 0), false},
 		{"type3 constant in range", code.LoadConst(r0, code.KIndex(1)), true},
 		{"type3 constant out of range", code.LoadConst(r0, code.KIndex(2)), false},
+		{"type3 closure constant that isn't code", code.LoadClosure(r0, code.KIndex(1)), false},
 		{"type3 closure constant out of range", code.LoadClosure(r0, code.KIndex(0xffff)), false},
 		// Type8: A and B are registers; K is a constant index.
 		{"type8 in range", code.LoadLookupK(r1, r1, 1), true},

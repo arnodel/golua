@@ -13,12 +13,12 @@ const maxRegCount = 256
 // verify checks that running c cannot touch anything outside its frame, its
 // code or its constants: the register counts make sense, every register
 // operand of every opcode is within them, every constant an opcode names is
-// in the constant table, every jump lands inside the code on an opcode (not
-// on one of the operand words that list a call's arguments), execution cannot
-// run past the end of the code, whichever way it goes, and every opcode has a
-// line.  Without quotas, the run loop relies on this to access registers,
-// opcodes and constants without checking their index
-// (luacont_access_noquotas.go).
+// in the constant table, and is code if the opcode makes a closure from it,
+// every jump lands inside the code on an opcode (not on one of the operand
+// words that list a call's arguments), execution cannot run past the end of
+// the code, whichever way it goes, and every opcode has a line.  Without
+// quotas, the run loop relies on this to access registers, opcodes and
+// constants without checking their index (luacont_access_noquotas.go).
 //
 // Code produced by the compiler should always pass; code loaded from a binary
 // chunk cannot be trusted to.
@@ -221,8 +221,12 @@ func (c *Code) verifyOpcode(pc int, op code.Opcode) error {
 		return c.verifyRegisters(op.GetA())
 	case code.Type3Pfx:
 		if op.GetY().LoadsK() {
-			if err := c.verifyConstant(op.GetKIndex()); err != nil {
+			k := op.GetKIndex()
+			if err := c.verifyConstant(k); err != nil {
 				return err
+			}
+			if op.GetY() == code.OpClosureK && c.consts[k].Type() != CodeType {
+				return fmt.Errorf("closure made from constant K%d, which is not code", k)
 			}
 		}
 		return c.verifyRegisters(op.GetA())
