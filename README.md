@@ -452,5 +452,5 @@ lua library.
   implemented.  The `traceback` function is implemented but its output is
   different from the C Lua implementation.  The `sethook` and `gethook` values
   are implemented - line hooks may not be as accurate as for C Lua.
-- `os` package is almost complete - `exit` doesn't support "closing" the Lua
-  state (need to figure out what it means.)
+- `os` package is almost complete.  `os.exit(code, true)` closes the Lua state
+  before exiting.
