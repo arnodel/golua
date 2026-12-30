@@ -276,36 +276,36 @@ func output(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 
 func iolines(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 	var (
-		f         *File
+		ioData    = getIoData(t.Runtime)
+		file      *rt.UserData
 		eofAction = closeAtEOF
 	)
 	if !c.HasNonNilArg(0) {
-		f = getIoData(t.Runtime).defaultInputFile()
+		file = ioData.defaultInput
 		eofAction = doNotCloseAtEOF
 	} else {
 		fname, err := c.StringArg(0)
 		if err != nil {
 			return nil, err
 		}
-		var ioErr error
-		f, ioErr = OpenFile(t.Runtime, string(fname), "r")
+		f, ioErr := OpenFile(t.Runtime, string(fname), "r")
 		if ioErr != nil {
 			return nil, ioErr
 		}
+		file = t.NewUserDataValue(f, ioData.metatable).AsUserData()
 	}
 	readers, fmtErr := getFormatReaders(t.Runtime, c.Etc())
 	if fmtErr != nil {
 		return nil, fmtErr
 	}
-	return c.PushingNext(t.Runtime, rt.FunctionValue(lines(t.Runtime, f, readers, eofAction))), nil
+	return c.PushingNext(t.Runtime, rt.FunctionValue(lines(t.Runtime, file, readers, eofAction))), nil
 }
 
 func filelines(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 	if err := c.Check1Arg(); err != nil {
 		return nil, err
 	}
-	f, err := FileArg(c, 0)
-	if err != nil {
+	if _, err := FileArg(c, 0); err != nil {
 		return nil, err
 	}
 	readers, fmtErr := getFormatReaders(t.Runtime, c.Etc())
@@ -313,7 +313,7 @@ func filelines(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 		return nil, fmtErr
 	}
 
-	return c.PushingNext(t.Runtime, rt.FunctionValue(lines(t.Runtime, f, readers, doNotCloseAtEOF))), nil
+	return c.PushingNext(t.Runtime, rt.FunctionValue(lines(t.Runtime, c.Arg(0).AsUserData(), readers, doNotCloseAtEOF))), nil
 }
 
 const (
@@ -321,12 +321,20 @@ const (
 	doNotCloseAtEOF = 0
 )
 
-func lines(r *rt.Runtime, f *File, readers []formatReader, flags int) *rt.GoFunction {
+// lines returns an iterator over what readers read from file.
+//
+// The iterator holds the Lua value of the file, not just the *File in it.  A
+// file is closed when its Lua value is collected, and the iterator can be all
+// that refers to it, as in
+//
+//	for line in io.open(name):lines() do ... end
+func lines(r *rt.Runtime, file *rt.UserData, readers []formatReader, flags int) *rt.GoFunction {
 	if len(readers) == 0 {
 		readers = []formatReader{lineReader(false)}
 	}
 	iterator := func(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 		next := c.Next()
+		f := file.Value().(*File)
 		// if f.closed {
 		// 	return next, nil
 		// }
