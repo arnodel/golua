@@ -595,8 +595,12 @@ func (p *Parser) PrefixExp(t *token.Token) (ast.ExpNode, *token.Token) {
 	switch t.Type {
 	case token.SgOpenBkt:
 		exp, t = p.Exp(p.Scan())
-		if f, ok := exp.(ast.FunctionCall); ok {
-			exp = f.InBrackets()
+		// In brackets, what can be several values is one.
+		switch e := exp.(type) {
+		case ast.FunctionCall:
+			exp = e.InBrackets()
+		case ast.Etc:
+			exp = e.InBrackets()
 		}
 		expectType(t, token.SgCloseBkt, "')'")
 	case token.IDENT:

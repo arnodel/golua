@@ -68,3 +68,43 @@ do
     print(#t)
     --> =1
 end
+
+-- In brackets, "..." is one value.
+do
+    local function count(...) return select("#", ...) end
+
+    local function ret(...) return (...) end
+    print(ret(1, 2, 3))
+    --> =1
+    print(count(ret(1, 2, 3)), count(ret()))
+    --> =1	1
+
+    local function rets(...) return 0, ((...)) end
+    print(rets(1, 2, 3))
+    --> =0	1
+
+    local function arg(...) return count((...)), count(0, (...)) end
+    print(arg(1, 2, 3))
+    --> =1	2
+
+    local function tbl(...) return #{(...)}, #{0, (...)}, #{(...), ...} end
+    print(tbl(1, 2, 3))
+    --> =1	2	4
+
+    local function assign(...)
+        local a, b = (...)
+        local c, d
+        c, d = (...)
+        return a, b, c, d
+    end
+    print(assign(1, 2, 3))
+    --> =1	nil	1	nil
+
+    local function other(...)
+        for x in (...) do return x end
+    end
+    print(other(function() return "called" end))
+    --> =called
+    print((function(...) if (...) then return (...).x, (...)["y"] end end)({x = 1, y = 2}))
+    --> =1	2
+end

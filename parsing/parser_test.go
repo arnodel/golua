@@ -344,6 +344,18 @@ func TestParser_ShortExp(t *testing.T) {
 			want1: tok(token.EOF, ""),
 		},
 		{
+			name:  "... in brackets",
+			input: `(...)`,
+			want:  ast.BEtc{},
+			want1: tok(token.EOF, ""),
+		},
+		{
+			name:  "... in two pairs of brackets",
+			input: `((...))`,
+			want:  ast.BEtc{},
+			want1: tok(token.EOF, ""),
+		},
+		{
 			name:  "function",
 			input: `function(x) end`,
 			want: ast.Function{
