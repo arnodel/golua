@@ -90,7 +90,7 @@ for build in quotas noquotas; do
 	echo "profiling the $build build..." >&2
 	go test -c -pgo=off -tags "$tags" -o "$work/$build.test" ./benchmarks
 	if ! (cd benchmarks && limited "$work/$build.test" -test.run '^$' \
-		-test.bench '//^impl=golua$' -test.benchtime "$benchtime" \
+		-test.bench '^BenchmarkStandard$//^impl=golua$' -test.benchtime "$benchtime" \
 		-test.cpuprofile "$work/$build.pprof" >/dev/null); then
 		echo "$0: the benchmarks failed or took more than ${limit}s: no profile written" >&2
 		exit 1

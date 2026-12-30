@@ -233,6 +233,31 @@ md5 used the bit library, which Lua 5.3 replaced with operators.  It now
 uses the operators, and still passes the original's test vectors.  life drew
 each generation on a terminal; it now returns the last one.
 
+## Loading
+
+The benchmarks above time running a program, not loading it.  `BenchmarkLoad`
+times `load` on source that [`extra/load.lua`](extra/load.lua) reads or makes:
+
+| Benchmark | What it loads |
+|---|---|
+| programs | 11 files of these benchmarks: many functions, none very long |
+| table | a table constructor with 2,000 records, as in a data file |
+| statements | 2,000 lines of assignments and calls on the same two locals |
+| branches | 2,000 `if` statements |
+
+The last three are one long function each.  They show a compiler pass whose
+work grows faster than the code: v0.4.2 had one, and took 50 times as long as
+v0.4.1 to load the table.
+
+They are a suite of their own, so that the results of the other one can still
+be compared with older ones, and are not part of the profile.  **Before a
+release, compare both suites with the previous release:**
+
+```sh
+benchmarks/gauge.sh v0.4.1 lua5.5
+benchmarks/gauge.sh -s Load v0.4.1 lua5.5
+```
+
 ## Coverage
 
 Are We Fast Yet keeps to features that all its languages share: objects,
