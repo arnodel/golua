@@ -149,14 +149,21 @@ func (r *Runtime) LoadLuaUnit(unit *code.Unit, env Value) *Closure {
 			r.RequireArrSize(unsafe.Sizeof(lookupHint{}), len(c.code))
 			c.slotCache = make([]lookupHint, len(c.code))
 			c.regClass, c.regSize = poolClass(int(c.RegCount))
-			// The compiler is trusted to produce code that passes, so a
-			// failure here is a bug in it rather than an error to report.
-			if err := c.verify(); err != nil {
-				panic(fmt.Sprintf("golua: compiled function %s is invalid: %s", k.Name, err))
-			}
 			constants[i] = CodeValue(c)
 		default:
 			panic("Unsupported constant type")
+		}
+	}
+	// Functions refer to each other through the constants, so they can only be
+	// verified when all of them are there.  The compiler is trusted to produce
+	// code that passes, so a failure here is a bug in it rather than an error
+	// to report.
+	for _, k := range constants {
+		if k.Type() != CodeType {
+			continue
+		}
+		if err := k.AsCode().verify(); err != nil {
+			panic(fmt.Sprintf("golua: compiled function %s is invalid: %s", k.AsCode().name, err))
 		}
 	}
 	mainCode := constants[0].AsCode() // It must be some code
