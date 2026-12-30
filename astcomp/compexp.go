@@ -19,12 +19,6 @@ type expCompiler struct {
 
 var _ ast.ExpProcessor = (*expCompiler)(nil)
 
-// ProcessBFunctionCallExp compiles a BFunctionCall
-func (c *expCompiler) ProcessBFunctionCallExp(f ast.BFunctionCall) {
-	c.compileCall(f, false)
-	c.emitInstr(f, ir.Receive{Dst: []ir.Register{c.dst}})
-}
-
 // ProcessBinOpExp compiles a BinOpExp.
 func (c *expCompiler) ProcessBinOpExp(b ast.BinOp) {
 	if b.OpType == ops.OpAnd || b.OpType == ops.OpOr {
@@ -115,9 +109,10 @@ func (c *expCompiler) ProcessFunctionExp(f ast.Function) {
 	})
 }
 
-// ProcessFunctionCallExp compiles a FunctionCall.
-func (c *expCompiler) ProcessFunctionCallExp(f ast.FunctionCall) {
-	c.ProcessBFunctionCallExp(*f.BFunctionCall)
+// ProcessFunctionCallExp compiles a FunctionCall which gives one value.
+func (c *expCompiler) ProcessFunctionCallExp(f *ast.FunctionCall) {
+	c.compileCall(f, false)
+	c.emitInstr(f, ir.Receive{Dst: []ir.Register{c.dst}})
 }
 
 // ProcessIndexExp compiles a IndexExp.
@@ -298,8 +293,8 @@ func (c tailExpCompiler) ProcessEtcTailExp(e ast.Etc) {
 }
 
 // ProcessFunctionCallTailExp compiles a FunctionCall tail expression.
-func (c tailExpCompiler) ProcessFunctionCallTailExp(f ast.FunctionCall) {
-	c.compileCall(*f.BFunctionCall, false)
+func (c tailExpCompiler) ProcessFunctionCallTailExp(f *ast.FunctionCall) {
+	c.compileCall(f, false)
 	c.emitInstr(f, ir.Receive{Dst: c.dsts})
 }
 
@@ -322,8 +317,8 @@ func (c *etcExpCompiler) ProcessEtcTailExp(e ast.Etc) {
 	c.dst = c.getEllipsisReg()
 }
 
-func (c *etcExpCompiler) ProcessFunctionCallTailExp(f ast.FunctionCall) {
-	c.compileCall(*f.BFunctionCall, false)
+func (c *etcExpCompiler) ProcessFunctionCallTailExp(f *ast.FunctionCall) {
+	c.compileCall(f, false)
 	c.emitInstr(f, ir.ReceiveEtc{Etc: c.dst})
 }
 
@@ -466,7 +461,7 @@ func (c *compiler) getCallerReg() ir.Register {
 	return reg
 }
 
-func (c *compiler) compileCall(f ast.BFunctionCall, tail bool) {
+func (c *compiler) compileCall(f *ast.FunctionCall, tail bool) {
 	fReg := c.compileExpNoDestHint(f.Target)
 	self := noRegister
 	if f.Method.Val != "" {

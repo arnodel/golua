@@ -161,7 +161,7 @@ func TestParser_PrefixExp(t *testing.T) {
 		{
 			name:  "call in brackets",
 			input: `(f(x)) /`,
-			want:  ast.NewFunctionCall(name("f"), ast.Name{}, []ast.ExpNode{name("x")}).InBrackets(),
+			want:  ast.Brackets{Exp: ast.NewFunctionCall(name("f"), ast.Name{}, []ast.ExpNode{name("x")})},
 			want1: tok(token.SgSlash, "/"),
 		},
 		{
@@ -346,13 +346,13 @@ func TestParser_ShortExp(t *testing.T) {
 		{
 			name:  "... in brackets",
 			input: `(...)`,
-			want:  ast.BEtc{},
+			want:  ast.Brackets{Exp: ast.Etc{}},
 			want1: tok(token.EOF, ""),
 		},
 		{
 			name:  "... in two pairs of brackets",
 			input: `((...))`,
-			want:  ast.BEtc{},
+			want:  ast.Brackets{Exp: ast.Etc{}},
 			want1: tok(token.EOF, ""),
 		},
 		{

@@ -80,14 +80,14 @@ func (c *compiler) ProcessForInStat(s ast.ForInStat) {
 	}
 	c.CompileStat(ast.LocalStat{
 		NameAttribs: nameAttribs,
-		Values: []ast.ExpNode{ast.FunctionCall{BFunctionCall: &ast.BFunctionCall{
+		Values: []ast.ExpNode{&ast.FunctionCall{
 			Location: s.Params[0].Locate(), // To report the line where the function is if it fails
 			Target:   ast.Name{Location: s.Location, Val: string(loopFRegName)},
 			Args: []ast.ExpNode{
 				ast.Name{Location: s.Location, Val: string(loopSRegName)},
 				ast.Name{Location: s.Location, Val: string(loopVarRegName)},
 			},
-		}}},
+		}},
 	})
 	var1, _ := c.GetRegister(ir.Name(s.Vars[0].Val))
 
@@ -171,8 +171,8 @@ func (c *compiler) ProcessForStat(s ast.ForStat) {
 }
 
 // ProcessFunctionCallStat compiles a FunctionCallStat.
-func (c *compiler) ProcessFunctionCallStat(f ast.FunctionCall) {
-	c.compileCall(*f.BFunctionCall, false)
+func (c *compiler) ProcessFunctionCallStat(f *ast.FunctionCall) {
+	c.compileCall(f, false)
 	c.emitInstr(f, ir.Receive{})
 }
 
@@ -454,7 +454,7 @@ func (c *compiler) compileBlockNoPop(s ast.BlockStat, complete bool) (pop func()
 	}
 	if s.Return != nil {
 		if fc, ok := c.getTailCall(s.Return); ok {
-			c.compileCall(*fc.BFunctionCall, true)
+			c.compileCall(fc, true)
 		} else {
 			contReg := c.getCallerReg()
 			var loc ast.Locator
@@ -520,11 +520,11 @@ func getBackLabels(c *ir.CodeBuilder, statements []ast.Stat) int {
 	return count
 }
 
-func (c *compiler) getTailCall(rtn []ast.ExpNode) (ast.FunctionCall, bool) {
+func (c *compiler) getTailCall(rtn []ast.ExpNode) (*ast.FunctionCall, bool) {
 	if len(rtn) != 1 || c.HasPendingCloseActions() {
-		return ast.FunctionCall{}, false
+		return nil, false
 	}
-	fc, ok := rtn[0].(ast.FunctionCall)
+	fc, ok := rtn[0].(*ast.FunctionCall)
 	return fc, ok
 }
 
