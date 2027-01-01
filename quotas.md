@@ -99,6 +99,11 @@ not made by golua's compiler can crash the whole program
 ([more about this](notes/binary-chunks.md)). A context with only soft limits is
 not protected.
 
+The same contexts refuse `golib`: importing a Go package, or calling, indexing
+or converting to a string a Go value made with `golib.NewGoValue`, is an error.
+Golua can't know what Go code does, and a script can crash the program with it.
+Again, a context with only soft limits is not protected.
+
 ### Restricting file access
 
 Rather than disabling file IO altogether, a context can be given access to some
