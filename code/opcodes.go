@@ -27,6 +27,9 @@ const (
 	Type0Pfx Opcode = 0 << 28 // 0000...
 
 	type4aFlag Opcode = 1 << 24
+
+	// Set in a Type6 opcode whose index is in a register.
+	type6RegFlag Opcode = 1 << 24
 )
 
 // TypePfx returns the type prefix of the opcode, that is its most significant
@@ -593,6 +596,7 @@ func mkType5(f Flag, op JumpOp, rA Reg, k encoderToD) Opcode {
 
 // ==================================================================
 // Type6:  0011F..0 AAAAAAAA BBBBBBBB MMMMMMMM
+//         0011F..1 AAAAAAAA BBBBBBBB CCCCCCCC
 //
 // Reading an etc: rA <- the M-th value of the etc rB when F is Off (nil if
 // there is none); rA[M+i] <- the i-th value of the etc rB for every i when F
@@ -602,6 +606,8 @@ func mkType5(f Flag, op JumpOp, rA Reg, k encoderToD) Opcode {
 //   - aAAAAAAAA is the register rA
 //   - bBBBBBBBB is the register rB holding the etc
 //   - MMMMMMMM is an index (an Index8), counted from 0
+//   - CCCCCCCC is the register rC holding the index M, for one that doesn't
+//     fit in 8 bits
 
 // Index8 is an 8-bit index (0 to 255).
 type Index8 uint8
@@ -628,6 +634,17 @@ func (c Opcode) GetM() Index8 {
 // mkType6 builds a Type6 opcode from its constituents.
 func mkType6(f Flag, rA, rB Reg, i Index8) Opcode {
 	return Type6Pfx | f.encodeF() | rA.toA() | rB.toB() | i.encodeM()
+}
+
+// mkType6Reg builds a Type6 opcode whose index is in rC.
+func mkType6Reg(f Flag, rA, rB, rC Reg) Opcode {
+	return Type6Pfx | type6RegFlag | f.encodeF() | rA.toA() | rB.toB() | rC.toC()
+}
+
+// HasIndexReg returns true if the index of the opcode is in register C rather
+// than in M, assuming that it is Type6.
+func (c Opcode) HasIndexReg() bool {
+	return c&type6RegFlag != 0
 }
 
 // ==================================================================
@@ -964,11 +981,14 @@ func (c Opcode) Disassemble(d OpcodeDisassembler, i int) string {
 		rA := c.GetA()
 		rB := c.GetB()
 		f := c.GetF()
-		m := c.GetM()
-		if f {
-			return fmt.Sprintf("fill %s, %d, %s", rA, m, rB)
+		m := fmt.Sprint(c.GetM())
+		if c.HasIndexReg() {
+			m = c.GetC().String()
 		}
-		return fmt.Sprintf("%s <- etclookup(%s, %d)", rA, rB, m)
+		if f {
+			return fmt.Sprintf("fill %s, %s, %s", rA, m, rB)
+		}
+		return fmt.Sprintf("%s <- etclookup(%s, %s)", rA, rB, m)
 	case Type7Pfx:
 		rA, rB, rC := c.GetA(), c.GetB(), c.GetC()
 		var tpl string

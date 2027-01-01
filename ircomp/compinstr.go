@@ -320,12 +320,28 @@ func (ic instrCompiler) ProcessEtcLookupInstr(l ir.EtcLookup) {
 	ic.Emit(code.LoadEtcLookup(ic.codeReg(l.Dst), ic.codeReg(l.Etc), l.Idx))
 }
 
-// ProcessFillTableInstr compiles a FillTable instruction.
+// ProcessFillTableInstr compiles a FillTable instruction.  An index that
+// doesn't fit in 8 bits is loaded into a scratch register first.
 func (ic instrCompiler) ProcessFillTableInstr(f ir.FillTable) {
-	if f.Idx < 0 || f.Idx >= 256 {
-		panic("Fill table index out of range")
+	dst := ic.codeReg(f.Dst)
+	etc := ic.codeReg(f.Etc)
+	if f.Idx <= math.MaxUint8 {
+		ic.Emit(code.FillTable(dst, etc, f.Idx))
+		return
 	}
-	ic.Emit(code.FillTable(ic.codeReg(f.Dst), ic.codeReg(f.Etc), f.Idx))
+	idx := ic.scratchReg(dst, etc)
+	ic.emitLoadInt(idx, f.Idx)
+	ic.Emit(code.FillTableFrom(dst, etc, idx))
+}
+
+// emitLoadInt emits the opcode that loads n into r.
+func (ic instrCompiler) emitLoadInt(r code.Reg, n int) {
+	opcode, ok := code.LoadSmallInt(r, int64(n))
+	if !ok {
+		ic.constants = append(ic.constants, ir.Int(n))
+		opcode = code.LoadConst(r, ic.constIndex(uint(len(ic.constants)-1)))
+	}
+	ic.Emit(opcode)
 }
 
 // ProcessTruncateCloseStackInstr compiles a TruncateCloseStack instruction.

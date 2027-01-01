@@ -180,11 +180,15 @@ of it.  No jump may land inside an operand word; the verifier checks it.
 # Type 6: etc vectors
 
 	0011 F a b 0 | A | B | M (8 bits)
+	0011 F a b 1 | A | B | C          M is the integer in rC
 
 	F = Off    rA <- etclookup(rB, M)   the M-th value (from 0) of the etc
 	                                    rB, nil if there is none
 	F = On     fill rA, M, rB           rA[M+i] <- i-th value of the etc rB,
 	                                    for every i
+
+The compiler uses rC for a table constructor with so many items before the
+last that M doesn't fit in 8 bits.
 
 # Type 7: opcodes that decide a jump
 

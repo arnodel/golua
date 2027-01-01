@@ -278,9 +278,16 @@ func LoadEtcLookup(r1, r2 Reg, i int) Opcode {
 // FillTable encodes fill r1, i, r2
 //
 // This fills the table r1 with all values from r2 (as an etc vector) starting
-// from index i.
+// from index i, which must fit in 8 bits.
 func FillTable(r1, r2 Reg, i int) Opcode {
 	return mkType6(On, r1, r2, Index8FromInt(i))
+}
+
+// FillTableFrom encodes fill r1, r3, r2
+//
+// This is FillTable starting from the index in r3, which must be an integer.
+func FillTableFrom(r1, r2, r3 Reg) Opcode {
+	return mkType6Reg(On, r1, r2, r3)
 }
 
 // MkVarargTable encodes dst <- mkvargtable(etc)

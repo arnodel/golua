@@ -204,6 +204,9 @@ func (c *Code) verifyOpcode(pc int, op code.Opcode) error {
 		}
 		return c.verifyRegisters(op.GetA(), op.GetB())
 	case code.Type6Pfx:
+		if op.HasIndexReg() {
+			return c.verifyRegisters(op.GetA(), op.GetB(), op.GetC())
+		}
 		return c.verifyRegisters(op.GetA(), op.GetB())
 	case code.Type4Pfx:
 		if !op.HasType4a() {

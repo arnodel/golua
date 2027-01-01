@@ -582,7 +582,7 @@ RunLoop:
 				c.pc = pc
 				return nil, etcErr
 			}
-			idx := int(opcode.GetM())
+			idx := etcIndex(regs, opcode)
 			if opcode.GetF() {
 				tbl := getReg(regs, dst).AsTable()
 				for i, v := range etc {
@@ -822,4 +822,12 @@ func (c *LuaCont) DebugInfo() *DebugInfo {
 
 func (c *LuaCont) clearReg(reg code.Reg) {
 	c.registers[reg] = NilValue
+}
+
+// etcIndex returns the index in a Type6 opcode, which reads an etc.
+func etcIndex(regs []Value, opcode code.Opcode) int {
+	if opcode.HasIndexReg() {
+		return int(getReg(regs, opcode.GetC()).AsInt())
+	}
+	return int(opcode.GetM())
 }
