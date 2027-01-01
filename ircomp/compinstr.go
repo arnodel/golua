@@ -25,7 +25,9 @@ func (ic instrCompiler) Emit(opcode code.Opcode) {
 }
 
 func (ic instrCompiler) EmitJump(opcode code.Opcode, lbl code.Label) {
-	ic.builder.EmitJump(opcode, lbl, ic.line)
+	if err := ic.builder.EmitJump(opcode, lbl, ic.line); err != nil {
+		panic(limitExceeded(err))
+	}
 }
 
 // constIndex returns the index that the constant ki will have in the
@@ -315,7 +317,7 @@ func (ic instrCompiler) ProcessReceiveEtcInstr(r ir.ReceiveEtc) {
 // ProcessEtcLookupInstr compiles a EtcLookup instruction.
 func (ic instrCompiler) ProcessEtcLookupInstr(l ir.EtcLookup) {
 	if l.Idx < 0 || l.Idx >= 256 {
-		panic("Etc lookup index out of range")
+		panic(limitExceeded(errors.New("too many values taken from '...'")))
 	}
 	ic.Emit(code.LoadEtcLookup(ic.codeReg(l.Dst), ic.codeReg(l.Etc), l.Idx))
 }
@@ -347,7 +349,7 @@ func (ic instrCompiler) emitLoadInt(r code.Reg, n int) {
 // ProcessTruncateCloseStackInstr compiles a TruncateCloseStack instruction.
 func (ic instrCompiler) ProcessTruncateCloseStackInstr(t ir.TruncateCloseStack) {
 	if t.Height < 0 || t.Height >= 65536 {
-		panic("close stack height out of range")
+		panic(limitExceeded(errors.New("too many variables to close")))
 	}
 	ic.Emit(code.ClTrunc(uint16(t.Height)))
 }
@@ -380,7 +382,9 @@ func (ic instrCompiler) ProcessReleaseRegisterInstr(r ir.ReleaseRegister) {
 }
 
 func (ic instrCompiler) ProcessDeclareLabelInstr(l ir.DeclareLabel) {
-	ic.builder.EmitLabel(code.Label(l.Label))
+	if err := ic.builder.EmitLabel(code.Label(l.Label)); err != nil {
+		panic(limitExceeded(err))
+	}
 }
 
 type regAllocation struct {
