@@ -28,6 +28,16 @@ func (ic instrCompiler) EmitJump(opcode code.Opcode, lbl code.Label) {
 	ic.builder.EmitJump(opcode, lbl, ic.line)
 }
 
+// constIndex returns the index that the constant ki will have in the
+// constant table, which is shared by all the functions of the chunk.
+func (ic instrCompiler) constIndex(ki uint) code.KIndex {
+	i := ic.QueueConstant(ki)
+	if i > math.MaxUint16 {
+		panic(limitExceeded(errTooManyConstants))
+	}
+	return code.KIndexFromInt(i)
+}
+
 // ProcessCombineInstr compiles a Combine instruction.
 func (ic instrCompiler) ProcessCombineInstr(c ir.Combine) {
 	codeOp, ok := codeBinOp[c.Op]
@@ -120,8 +130,7 @@ func (ic instrCompiler) ProcessLoadConstInstr(l ir.LoadConst) {
 		opcode, inlined = code.LoadNil(dst), true
 	}
 	if !inlined {
-		ckidx := ic.QueueConstant(l.Kidx)
-		opcode = code.LoadConst(dst, code.KIndexFromInt(ckidx))
+		opcode = code.LoadConst(dst, ic.constIndex(l.Kidx))
 	}
 	ic.Emit(opcode)
 }
@@ -194,8 +203,7 @@ func (ic instrCompiler) ProcessCallInstr(c ir.Call) {
 
 // ProcessMkClosureInstr compiles a MkClosure instruction.
 func (ic instrCompiler) ProcessMkClosureInstr(m ir.MkClosure) {
-	ckidx := ic.QueueConstant(m.Code)
-	opcode := code.LoadClosure(ic.codeReg(m.Dst), code.KIndexFromInt(ckidx))
+	opcode := code.LoadClosure(ic.codeReg(m.Dst), ic.constIndex(m.Code))
 	ic.Emit(opcode)
 	// Now add the upvalues: the boxes the closure captures.
 	for _, upval := range m.Upvalues {
@@ -246,16 +254,16 @@ func (ic instrCompiler) ProcessLookupInstr(s ir.Lookup) {
 func (ic instrCompiler) ProcessLookupKInstr(s ir.LookupK) {
 	dst := ic.codeReg(s.Dst)
 	tbl := ic.codeReg(s.Table)
-	ckidx := ic.QueueConstant(s.Kidx)
+	ckidx := ic.constIndex(s.Kidx)
 	if ckidx <= math.MaxUint8 {
-		ic.Emit(code.LoadLookupK(dst, tbl, code.KIndex8FromInt(ckidx)))
+		ic.Emit(code.LoadLookupK(dst, tbl, code.KIndex8FromInt(int(ckidx))))
 		return
 	}
 	key := dst
 	if key == tbl {
 		key = ic.scratchReg(tbl)
 	}
-	ic.Emit(code.LoadConst(key, code.KIndexFromInt(ckidx)))
+	ic.Emit(code.LoadConst(key, ckidx))
 	ic.Emit(code.LoadLookup(dst, tbl, key))
 }
 
@@ -265,13 +273,13 @@ func (ic instrCompiler) ProcessLookupKInstr(s ir.LookupK) {
 func (ic instrCompiler) ProcessSetIndexKInstr(s ir.SetIndexK) {
 	src := ic.codeReg(s.Src)
 	tbl := ic.codeReg(s.Table)
-	ckidx := ic.QueueConstant(s.Kidx)
+	ckidx := ic.constIndex(s.Kidx)
 	if ckidx <= math.MaxUint8 {
-		ic.Emit(code.SetIndexK(src, tbl, code.KIndex8FromInt(ckidx)))
+		ic.Emit(code.SetIndexK(src, tbl, code.KIndex8FromInt(int(ckidx))))
 		return
 	}
 	key := ic.scratchReg(src, tbl)
-	ic.Emit(code.LoadConst(key, code.KIndexFromInt(ckidx)))
+	ic.Emit(code.LoadConst(key, ckidx))
 	ic.Emit(code.SetIndex(src, tbl, key))
 }
 
@@ -425,7 +433,7 @@ func (a *regAllocator) scratchReg(avoid ...code.Reg) code.Reg {
 		}
 	}
 	if len(a.regs) == math.MaxUint8 {
-		panic(notEnoughRegisters())
+		panic(limitExceeded(ErrNotEnoughRegisters))
 	}
 	a.regs = append(a.regs, 0)
 	return code.ValueReg(uint8(len(a.regs) - 1))
@@ -438,7 +446,7 @@ func allocReg(regs []int) ([]int, uint8) {
 		}
 	}
 	if len(regs) == math.MaxUint8 {
-		panic(notEnoughRegisters())
+		panic(limitExceeded(ErrNotEnoughRegisters))
 	}
 	i := len(regs)
 	return append(regs, 0), uint8(i)
@@ -448,6 +456,11 @@ func allocReg(regs []int) ([]int, uint8) {
 // needs more registers than an opcode can name.
 var ErrNotEnoughRegisters = errors.New("not enough registers")
 
+var errTooManyConstants = errors.New("too many constants")
+
+// A CompilationPanic is what the compiler panics with when the source needs
+// more of something than an opcode can express.  CompileQueue returns it as an
+// error.
 type CompilationPanic struct {
 	msg  string
 	line int32
@@ -466,6 +479,8 @@ func (p *CompilationPanic) Error() string {
 	return p.msg
 }
 
-func notEnoughRegisters() *CompilationPanic {
-	return &CompilationPanic{msg: ErrNotEnoughRegisters.Error(), err: ErrNotEnoughRegisters}
+// limitExceeded returns the CompilationPanic for err, which says what there is
+// too much of.
+func limitExceeded(err error) *CompilationPanic {
+	return &CompilationPanic{msg: err.Error(), err: err}
 }
