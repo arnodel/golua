@@ -188,7 +188,7 @@ of it.  No jump may land inside an operand word; the verifier checks it.
 	                                    for every i
 
 The compiler uses rC for a table constructor with so many items before the
-last that M doesn't fit in 8 bits.
+last that M doesn't fit in 8 bits.  Only fill can use it.
 
 # Type 7: opcodes that decide a jump
 

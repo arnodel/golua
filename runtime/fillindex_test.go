@@ -12,11 +12,15 @@ import (
 // of the first value change.
 func TestFillTableIndex(t *testing.T) {
 	for _, n := range []int{0, 1, 253, 254, 255, 256, 257, 300, 32766, 32767, 32768, 70000} {
+		last := "0"
+		if n == 0 {
+			last = "nil"
+		}
 		for _, tail := range []string{"g()", "..."} {
 			src := "local function g() return 'a', nil, 'c' end\n" +
 				"local function f(...) local x, y = 1, 2 local t = {" + strings.Repeat("0,", n) + tail + "} " +
 				fmt.Sprintf("return x + y == 3 and t[%d] == %s and t[%d] == 'a' and t[%d] == nil and t[%d] == 'c' and t[%d] == nil end\n",
-					n, map[bool]string{true: "nil", false: "0"}[n == 0], n+1, n+2, n+3, n+4) +
+					n, last, n+1, n+2, n+3, n+4) +
 				"return f('a', nil, 'c')"
 			r := New(io.Discard)
 			clos, err := r.CompileAndLoadLuaChunk("test", []byte(src), TableValue(r.GlobalEnv()))
