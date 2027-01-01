@@ -497,7 +497,7 @@ func (r *Runtime) compileLuaStat(name string, stat *ast.BlockStat, statSize uint
 		unit, err = compileIR(name, kidx, ir.Optimise(constants, ir.PropagateCopies, ir.LowerCells))
 	}
 	if err != nil {
-		return nil, 0, err
+		return nil, 0, fmt.Errorf("%s: %w", name, err)
 	}
 
 	// We no longer need the constants
