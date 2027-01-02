@@ -188,7 +188,8 @@ func (t *Table) Next(k Value) (next Value, val Value, ok bool) {
 }
 
 // All returns an iterator over the key-value pairs of t, in the same order as
-// Next, which it is faster than:
+// Next.  It is faster than calling Next repeatedly, and like Next it ignores
+// metamethods:
 //
 //	for k, v := range t.All() {
 //		...
@@ -219,7 +220,9 @@ func (t *Table) All() iter.Seq2[Value, Value] {
 
 // IsSequence reports whether the keys of t are exactly the integers from 1 to
 // n for some n, which is then t.Len().  An empty table is a sequence, with n =
-// 0.  It looks at every key of a sequence, so it takes time proportional to n.
+// 0.  Metamethods are ignored.
+//
+// It looks at every key of a sequence, so it takes time proportional to n.
 func (t *Table) IsSequence() bool {
 	// Keys are all different, so n positive integers of which the greatest is
 	// n are the integers from 1 to n.

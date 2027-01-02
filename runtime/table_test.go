@@ -1,6 +1,7 @@
 package runtime
 
 import (
+	"fmt"
 	"math"
 	"testing"
 )
@@ -138,6 +139,29 @@ func TestTable_AllRemoving(t *testing.T) {
 	}
 }
 
+func TestTable_AllChangingValues(t *testing.T) {
+	// The hash part is full with 2, 4, 8... string keys.
+	for n := 1; n <= 32; n++ {
+		tbl := NewTable()
+		for i := 1; i <= n; i++ {
+			tbl.Set(v(fmt.Sprint("k", i)), v(i))
+		}
+		count := 0
+		for k, x := range tbl.All() {
+			tbl.Set(k, v(x.AsInt()+100))
+			count++
+		}
+		if count != n {
+			t.Errorf("got %d pairs, want %d", count, n)
+		}
+		for i := 1; i <= n; i++ {
+			if got := tbl.Get(v(fmt.Sprint("k", i))); got != v(i+100) {
+				t.Errorf("%d keys: got %v for k%d, want %d", n, got, i, i+100)
+			}
+		}
+	}
+}
+
 func TestTable_IsSequence(t *testing.T) {
 	backwards := NewTable()
 	for i := 100; i >= 1; i-- {
@@ -158,9 +182,10 @@ func TestTable_IsSequence(t *testing.T) {
 		{"hole", tableWithKeys(v(1), v(2), v(4)), false},
 		{"hole in a slice", NewTableFromSlice([]Value{v(1), NilValue, v(3)}), false},
 		{"from 0", tableWithKeys(v(0), v(1)), false},
+		{"from 0, as many keys as the greatest", tableWithKeys(v(0), v(2)), false},
 		{"negative", tableWithKeys(v(-1), v(1)), false},
 		{"far apart", tableWithKeys(v(-5), v(1000000)), false},
-		{"greatest integer", tableWithKeys(v(math.MaxInt64)), false},
+		{"greatest integer", tableWithKeys(v(int64(math.MaxInt64))), false},
 		{"string key", tableWithKeys(v(1), v("a")), false},
 		{"string key that looks like an integer", tableWithKeys(v("1")), false},
 		{"float key", tableWithKeys(v(1), v(1.5)), false},
