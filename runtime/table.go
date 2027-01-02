@@ -1,6 +1,7 @@
 package runtime
 
 import (
+	"iter"
 	"unsafe"
 
 	"github.com/arnodel/golua/runtime/internal/luagc"
@@ -184,4 +185,55 @@ func (t *Table) Len() int64 {
 //   - In all cases, ok is true if and only if k is either NilValue or a key present in the table t.
 func (t *Table) Next(k Value) (next Value, val Value, ok bool) {
 	return t.mixedTable.next(k)
+}
+
+// All returns an iterator over the key-value pairs of t, in the same order as
+// Next.  It is faster than calling Next repeatedly, and like Next it ignores
+// metamethods:
+//
+//	for k, v := range t.All() {
+//		...
+//	}
+//
+// As with Next, the loop may change or remove the values of existing keys, but
+// if it adds a key, which pairs come after that is undefined.
+func (t *Table) All() iter.Seq2[Value, Value] {
+	return func(yield func(k, v Value) bool) {
+		if a := t.array; a != nil {
+			for i, v := range a.values[:a.len] {
+				if !v.IsNil() && !yield(IntValue(int64(i+1)), v) {
+					return
+				}
+			}
+		}
+		if h := t.hashTable; h != nil {
+			for i := range h.slots {
+				// A removed key keeps its slot, with a nil value.
+				slot := &h.slots[i]
+				if !slot.value.IsNil() && !yield(slot.key, slot.value) {
+					return
+				}
+			}
+		}
+	}
+}
+
+// IsSequence reports whether the keys of t are exactly the integers from 1 to
+// n for some n, which is then t.Len().  An empty table is a sequence, with n =
+// 0.  Metamethods are ignored.
+//
+// It looks at every key of a sequence, so it takes time proportional to n.
+func (t *Table) IsSequence() bool {
+	// Keys are all different, so n positive integers of which the greatest is
+	// n are the integers from 1 to n.
+	var count, greatest int64
+	for k := range t.All() {
+		i, ok := k.TryInt()
+		if !ok || i <= 0 {
+			return false
+		}
+		count++
+		greatest = max(greatest, i)
+	}
+	return count == greatest
 }
