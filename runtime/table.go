@@ -42,11 +42,17 @@ func (r *Runtime) NewTableWithCapacity(nvalues, nfields int) *Table {
 // NewTableFromSlice creates a table whose array part references the given slice.
 // The slice is NOT copied - modifications to the table affect the underlying slice.
 func NewTableFromSlice(values []Value) *Table {
+	// The length of the array part is the index of its last value that isn't
+	// nil.
+	n := len(values)
+	for n > 0 && values[n-1].IsNil() {
+		n--
+	}
 	return &Table{
 		mixedTable: &mixedTable{
 			array: &array{
 				values: values,
-				len:    uintptr(len(values)),
+				len:    uintptr(n),
 			},
 		},
 	}

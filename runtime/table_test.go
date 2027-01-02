@@ -19,6 +19,23 @@ func TestTable_Remove(t *testing.T) {
 	}
 }
 
+func TestNewTableFromSlice_Len(t *testing.T) {
+	for _, test := range []struct {
+		values []Value
+		want   int64
+	}{
+		{nil, 0},
+		{[]Value{v(1), v(2)}, 2},
+		{[]Value{v(1), NilValue}, 1},
+		{[]Value{NilValue, NilValue}, 0},
+		{[]Value{v(1), NilValue, v(3), NilValue, NilValue}, 3},
+	} {
+		if got := NewTableFromSlice(test.values).Len(); got != test.want {
+			t.Errorf("%v: got length %d, want %d", test.values, got, test.want)
+		}
+	}
+}
+
 func TestTable_FloatKey(t *testing.T) {
 	tbl := NewTable()
 	for i := 1; i <= 5; i++ {
