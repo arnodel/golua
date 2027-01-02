@@ -218,16 +218,21 @@ func fmod(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
 	if err := c.CheckNArgs(2); err != nil {
 		return nil, err
 	}
-	x, _ := t.ToNumberValue(c.Arg(0))
-	y, _ := t.ToNumberValue(c.Arg(1))
-	res, ok, err := rt.Mod(x, y)
-	if !ok {
-		err = errors.New("expected numeric arguments")
+	x, tx := t.ToNumberValue(c.Arg(0))
+	y, ty := t.ToNumberValue(c.Arg(1))
+	if tx == rt.NaN || ty == rt.NaN {
+		return nil, errors.New("expected numeric arguments")
 	}
-	if err != nil {
-		return nil, err
+	// The result has the sign of x, as in Go and in C, so this is not rt.Mod.
+	if tx == rt.IsInt && ty == rt.IsInt {
+		if y.AsInt() == 0 {
+			return nil, errors.New("attempt to perform 'n%0'")
+		}
+		return c.PushingNext1(t.Runtime, rt.IntValue(x.AsInt()%y.AsInt())), nil
 	}
-	return c.PushingNext1(t.Runtime, res), nil
+	fx, _ := rt.ToFloat(x)
+	fy, _ := rt.ToFloat(y)
+	return c.PushingNext1(t.Runtime, rt.FloatValue(math.Mod(fx, fy))), nil
 }
 
 func log(t *rt.Thread, c *rt.GoCont) (rt.Cont, error) {
