@@ -330,3 +330,18 @@ do
     print(load("function o:m(...t) t = 1 end", "=src"))
     --> ~^nil\t.*attempt to reassign constant variable 't'
 end
+
+-- Nils at the end don't count in the length, and t.n is the number of values.
+do
+    local function f(...t)
+        local len = #t
+        t[#t + 1] = "x"
+        return len, t.n, t[1], t[2], t[3]
+    end
+    print(f(1, nil))
+    --> =1	2	1	x	nil
+    print(f(1, 2, nil, nil))
+    --> =2	4	1	2	x
+    print(f(nil, nil))
+    --> =0	2	x	nil	nil
+end
