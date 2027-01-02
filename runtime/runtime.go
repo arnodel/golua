@@ -271,32 +271,52 @@ func (t *Thread) CollectGarbage() {
 // The garbage collector frees the memory of a runtime that is dropped without
 // being closed, but its remaining __gc metamethods are never called.
 func (r *Runtime) Close(err *error) {
-	if r := recover(); r != nil {
-		ctErr, ok := r.(ContextTerminationError)
-		if !ok {
-			panic(r)
-		}
-		if err != nil && *err == nil {
-			*err = ctErr
-		}
-	}
-	defer func() {
-		if r.PopContext() != nil {
-			r.Close(err)
-		} else {
+	keepTermination(recover(), err)
+	r.closeContexts(err)
+}
+
+// closeContexts ends the current context and then the ones it runs in.  For
+// each, it runs the finalizers that are left and pops the context, or releases
+// the resources of the runtime if it's the root context.
+//
+// Each step is deferred, so that it happens even if the one before panics.
+func (r *Runtime) closeContexts(err *error) {
+	if r.parent == nil {
+		defer func() {
 			releaseResources(r.weakRefPool.ExtractAllMarkedRelease())
-		}
-		if r := recover(); r != nil {
-			ctErr, ok := r.(ContextTerminationError)
-			if !ok {
-				panic(r)
-			}
-			if err != nil && *err == nil {
-				*err = ctErr
-			}
-		}
-	}()
+		}()
+	} else {
+		defer r.closeContexts(err)
+		defer func() {
+			// The parent is charged for what this context used, which can
+			// terminate it.
+			defer recoverTermination(err)
+			r.PopContext()
+		}()
+	}
+	defer recoverTermination(err)
 	r.runFinalizers(r.weakRefPool.ExtractAllMarkedFinalize())
+}
+
+// recoverTermination, when deferred, recovers from the panic that ends a
+// context and keeps its error in err.  Other panics carry on.
+func recoverTermination(err *error) {
+	keepTermination(recover(), err)
+}
+
+// keepTermination stores the recovered value p in err, unless err is nil or
+// has an error already.  It panics with p if it isn't a termination error.
+func keepTermination(p any, err *error) {
+	if p == nil {
+		return
+	}
+	termErr, ok := p.(ContextTerminationError)
+	if !ok {
+		panic(p)
+	}
+	if err != nil && *err == nil {
+		*err = termErr
+	}
 }
 
 // Metatable returns the metatalbe of v (looking for '__metatable' in the raw
