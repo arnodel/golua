@@ -17,6 +17,11 @@ type GoCont struct {
 	// The runtime to charge for converting arguments, for IntArg and FloatArg.
 	// TODO: pass it to them instead when the API can change, in v0.5.0 (#312).
 	r *Runtime
+
+	// One more than the id of the context c was created in, because an
+	// erroring continuation can be released after that context has finished.
+	// It is zero once the memory of c is given back.
+	chargeContext uint64
 }
 
 var _ Cont = (*GoCont)(nil)
@@ -34,6 +39,7 @@ func NewGoCont(t *Thread, f *GoFunction, next Cont) *GoCont {
 	t.RequireSize(unsafe.Sizeof(GoCont{}))
 	cont := t.goContPool.get(t.Runtime)
 	cont.GoFunction = f
+	cont.chargeContext = t.contextID() + 1
 	cont.args = args
 	cont.etc = etc
 	cont.next = next
@@ -115,8 +121,8 @@ func (c *GoCont) RunInThread(t *Thread) (next Cont, err error) {
 
 	if err != nil {
 		// If there is an error, c is still potentially needed for error
-		// handling, so do not return it to the pool.  It will get GCed when no
-		// longer referenced, so it's OK.
+		// handling, so do not return it to the pool.  releaseErroredGoConts
+		// gives back its memory once error handling is over.
 		return
 	}
 	if c.args != nil {
@@ -130,6 +136,27 @@ func (c *GoCont) RunInThread(t *Thread) (next Cont, err error) {
 	t.ReleaseSize(unsafe.Sizeof(GoCont{}))
 	t.goContPool.release(c)
 	return
+}
+
+// releaseErrored gives back the memory of an erroring continuation once error
+// handling is over.  It drops the argument slices, so that memory is really
+// free, but does not return them to the pools while c can still be seen.  If
+// keepStruct is true, c itself remains charged: a dead thread can still reach
+// it for a traceback.
+func (c *GoCont) releaseErrored(r *Runtime, keepStruct bool) {
+	if c.chargeContext == 0 {
+		return
+	}
+	contextID := c.chargeContext - 1
+	mem := uint64(unsafe.Sizeof(Value{})) * uint64(len(c.args)+len(c.etc))
+	if !keepStruct {
+		mem += uint64(unsafe.Sizeof(GoCont{}))
+		c.chargeContext = 0
+	}
+	r.releaseMemIn(contextID, mem)
+	c.args = nil
+	c.etc = nil
+	c.nArgs = 0
 }
 
 // Next returns the next continuation.

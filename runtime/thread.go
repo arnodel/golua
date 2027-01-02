@@ -238,9 +238,37 @@ func (t *Thread) contAfterError(c Cont, err error) (Cont, error) {
 		}
 	}
 	if p := protectedCallFor(c); p != nil {
-		return p.caught(t, rtErr), nil
+		next := p.caught(t, rtErr)
+		releaseErroredGoConts(t, c, p, false)
+		return next, nil
 	}
+	// An error leaving a coroutine's own loop ends it, and the dead thread
+	// keeps this chain for a traceback.  Nested loops restore their caller's
+	// current continuation instead, so their unwound frames can be released.
+	keepStructs := t.caller != nil && t.runContinuationDepth == 1
+	releaseErroredGoConts(t, c, nil, keepStructs)
 	return nil, rtErr
+}
+
+// releaseErroredGoConts releases the memory of the Go continuations in the part
+// of c's chain that a handled error unwinds, down to stop (a protected call) or
+// to the end of the chain if the error leaves the loop.  Tracebacks need only
+// their Next links and debug information.  keepStructs is true when a dead
+// thread keeps the chain, so that the continuations themselves are still
+// reachable and stay charged.
+func releaseErroredGoConts(t *Thread, c Cont, stop Cont, keepStructs bool) {
+	for c != nil && c != stop {
+		next := c.Next()
+		if h, ok := c.(*messageHandlerCont); ok {
+			// It stands for the continuation whose error it handled, which its
+			// Next method skips.
+			c = h.c
+		}
+		if g, ok := c.(*GoCont); ok {
+			g.releaseErrored(t.Runtime, keepStructs)
+		}
+		c = next
+	}
 }
 
 // This is to be able to close a suspended coroutine without completing it, but
