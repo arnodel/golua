@@ -28,7 +28,7 @@ var ErrInvalidMarshalPrefix = errors.New("Invalid marshal prefix")
 //
 // Versions start at 16, above every value type tag: a value marshalled before
 // there were versions has a type tag where the version is now.
-const marshalFormat byte = 16
+const marshalFormat byte = 17
 
 // HasMarshalPrefix returns true if the byte slice passed starts witht the magic
 // prefix for Lua marshalled values.

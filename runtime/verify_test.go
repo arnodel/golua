@@ -116,6 +116,9 @@ func TestVerifyOpcodes(t *testing.T) {
 		// Type6: A and B are registers; M is an index.
 		{"type6 in range", code.LoadEtcLookup(r1, r0, 255), true},
 		{"type6 bad B", code.FillTable(r0, r2, 0), false},
+		{"type6 index in a register", code.FillTableFrom(r0, r0, r1), true},
+		{"type6 bad C", code.FillTableFrom(r0, r0, r2), false},
+		{"type6 etclookup with its index in a register", code.LoadEtcLookup(r0, r0, 0) | 1<<24, false},
 		// Type0: only A is a register.
 		{"type0 in range", code.Receive(r1), true},
 		{"type0 bad A", code.ReceiveEtc(r2), false},

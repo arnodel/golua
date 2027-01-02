@@ -1,6 +1,7 @@
 package runtime
 
 import (
+	"errors"
 	"fmt"
 
 	"github.com/arnodel/golua/code"
@@ -204,6 +205,14 @@ func (c *Code) verifyOpcode(pc int, op code.Opcode) error {
 		}
 		return c.verifyRegisters(op.GetA(), op.GetB())
 	case code.Type6Pfx:
+		if op.HasIndexReg() {
+			// The run loop relies on the index being at least 0, which the
+			// integer in a register may not be.
+			if !op.GetF() {
+				return errors.New("etclookup with its index in a register")
+			}
+			return c.verifyRegisters(op.GetA(), op.GetB(), op.GetC())
+		}
 		return c.verifyRegisters(op.GetA(), op.GetB())
 	case code.Type4Pfx:
 		if !op.HasType4a() {
