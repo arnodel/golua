@@ -112,8 +112,11 @@ func (t *mixedTable) get(k Value) Value {
 // Set k => v.
 func (t *mixedTable) insert(k, v Value) {
 	i, ok := ToIntNoString(k)
-	if ok && t.array.setValue(i, v) {
-		return
+	if ok {
+		if t.array.setValue(i, v) {
+			return
+		}
+		k = IntValue(i)
 	}
 	// Appending: the key is the one after the last that the array part has
 	// room for.  The array part doubles to take it, rather than the value
@@ -122,21 +125,27 @@ func (t *mixedTable) insert(k, v Value) {
 	// half of it holds values (a queue, say, filled at one end and emptied
 	// at the other) the key goes the ordinary way, which grows the array
 	// part by what the table holds, not by where it is written.
-	if sz := t.array.size(); ok && uint64(i) == uint64(sz)+1 && 2*t.array.itemCount() >= sz {
+	sz := t.array.size()
+	appending := ok && uint64(i) == uint64(sz)+1 && 2*t.array.itemCount() >= sz
+	full := t.hashTable.full()
+	// A key that has a value gets the new one where it is.  Growing the table
+	// for it would move the items, and a loop that goes through the table
+	// (which is allowed to do this) would miss some or see some twice.
+	if (appending || full) && t.hashTable.reset(k, v) {
+		return
+	}
+	if appending {
 		if t.growArray(max(2*sz, minArraySize)) {
 			t.hashTable.cleanup()
 		}
 		t.array.setValue(i, v)
 		return
 	}
-	if t.hashTable.full() {
+	if full {
 		t.grow()
 		if ok && t.array.setValue(i, v) {
 			return
 		}
-	}
-	if ok {
-		k = IntValue(i)
 	}
 	t.hashTable.set(k, v)
 }
