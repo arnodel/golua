@@ -1,3 +1,12 @@
+// Package golib lets Lua code import Go packages and use any Go value.
+//
+// Only give it to scripts that you trust.  A script can use the methods and
+// fields of the Go values it has, and passing a Go function something it
+// doesn't expect can crash the whole program.  If it has the import function it
+// can do anything that the program can.
+//
+// None of it works in a context that requires a compliance flag, which any hard
+// limit implies.
 package golib
 
 import (
@@ -44,7 +53,8 @@ func getMeta(r *rt.Runtime) *rt.Table {
 	return r.Registry(govalueKey).AsTable()
 }
 
-// NewGoValue will return a UserData representing the go value.
+// NewGoValue will return a UserData representing the go value.  Only give it to
+// scripts that you trust, see the package documentation.
 func NewGoValue(r *rt.Runtime, x interface{}) rt.Value {
 	return r.NewUserDataValue(x, getMeta(r))
 }

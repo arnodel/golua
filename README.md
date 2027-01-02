@@ -128,6 +128,16 @@ only lets a program open a plugin built exactly as the program was, so:
 
 This is not available on Windows, where Go has no plugins.
 
+**Only give `golib` to scripts that you trust.**  A script that can import Go
+packages can do anything that the program can.  Without `go.import`, a script
+given Go values is still not contained: it can call their methods, set their
+fields, and crash the whole program by passing a function something it doesn't
+expect.  `pcall` doesn't always stop that.
+
+In a [context with hard limits](quotas.md#other-restrictions), or one that
+requires any compliance flag, a script can't import packages or use Go values:
+it gets an error.
+
 To run a lua file:
 
 ```sh
